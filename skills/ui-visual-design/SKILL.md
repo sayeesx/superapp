@@ -1,0 +1,2 @@
+# Skill: UI and Visual Design
+Create a distinctive design system inspired by the quality and clarity of Careem, Uber, Swiggy and DoorDash, without copying trade dress. Define colour, typography, spacing, radius, elevation, icon and imagery rules before screens. Design real content hierarchy, not decorative dashboards. Use consistent components and responsive rules. Every screen needs loading, empty, error, offline and success states.

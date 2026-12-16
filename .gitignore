@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.next/
+.expo/
+coverage/
+.env
+.env.local
+.env.*.local
+*.log
+*.tsbuildinfo
+playwright-report/
+test-results/

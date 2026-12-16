@@ -1,0 +1,45 @@
+{
+  "project": "India Super App MVP",
+  "principles": [
+    "production architecture",
+    "honest integration status",
+    "modular monolith",
+    "mobile-first",
+    "provider permission first"
+  ],
+  "read_first": [
+    "AGENTS.md",
+    "specs/PRD.md",
+    "specs/ARCHITECTURE.md",
+    "specs/SECURITY.md"
+  ],
+  "skills": [
+    "skills/product-planning/SKILL.md",
+    "skills/ui-visual-design/SKILL.md",
+    "skills/ux-research-and-flows/SKILL.md",
+    "skills/motion-and-animation/SKILL.md",
+    "skills/typography-and-content/SKILL.md",
+    "skills/frontend-engineering/SKILL.md",
+    "skills/backend-and-domain-design/SKILL.md",
+    "skills/api-and-provider-integrations/SKILL.md",
+    "skills/database-and-data-modelling/SKILL.md",
+    "skills/security-and-privacy/SKILL.md",
+    "skills/qa-and-testing/SKILL.md",
+    "skills/devops-and-observability/SKILL.md",
+    "skills/accessibility-and-localisation/SKILL.md"
+  ],
+  "implementation_order": [
+    "repository audit and architecture decision",
+    "design tokens and navigation shell",
+    "identity and profile",
+    "provider registry and capability flags",
+    "one real/sandbox provider vertical slice",
+    "booking orchestration and idempotency",
+    "payment test integration and reconciliation",
+    "booking wallet and notifications",
+    "admin operations and audit",
+    "second provider integration",
+    "accessibility, security, performance and e2e hardening"
+  ],
+  "release_rule": "No category may be labelled live without written provider permission, production credentials, successful certification and monitored successful transactions."
+}

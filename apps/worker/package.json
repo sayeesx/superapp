@@ -1,0 +1,17 @@
+{
+  "name": "@sutra/worker",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.4.1",
+    "@sutra/contracts": "1.0.0",
+    "bullmq": "^5.41.4",
+    "dotenv": "^16.4.7",
+    "ioredis": "^5.5.0"
+  }
+}

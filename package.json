@@ -1,0 +1,34 @@
+{
+  "name": "sutra-superapp-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sutra — Investor-grade Indian multi-provider booking and discovery super app",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build:packages": "npm run build -w @sutra/design-system && npm run build -w @sutra/contracts && npm run build -w @sutra/provider-sdk",
+    "build:api": "npm run build -w @sutra/api",
+    "build:worker": "npm run build -w @sutra/worker",
+    "build:web": "npm run build -w @sutra/web",
+    "build:admin": "npm run build -w @sutra/admin",
+    "build": "npm run build:packages && npm run build:api && npm run build:worker && npm run build:web && npm run build:admin",
+    "typecheck": "npm run typecheck -w @sutra/design-system && npm run typecheck -w @sutra/contracts && npm run typecheck -w @sutra/provider-sdk && npm run typecheck -w @sutra/api && npm run typecheck -w @sutra/worker && npm run typecheck -w @sutra/web && npm run typecheck -w @sutra/admin && npm run typecheck -w @sutra/mobile",
+    "test:unit": "npm run test -w @sutra/contracts && npm run test -w @sutra/provider-sdk",
+    "test:api": "npm run test -w @sutra/api",
+    "test": "npm run test:unit && npm run test:api",
+    "db:migrate": "npm run db:migrate -w @sutra/api",
+    "db:seed": "npm run db:seed -w @sutra/api",
+    "infra:up": "docker compose -f infra/docker-compose.yml up -d",
+    "infra:down": "docker compose -f infra/docker-compose.yml down"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.4",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}

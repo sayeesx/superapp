@@ -1,0 +1,2 @@
+# Skill: Frontend Engineering
+Use strict TypeScript, feature-based modules, accessible components and server-state management. Keep provider-specific behaviour out of generic UI. Validate API responses. Handle loading, stale, empty, error, offline and retry states. Avoid giant components and duplicated business logic. Add unit, component and e2e tests. Do not ship inert buttons or fake data presented as live.

@@ -1,0 +1,2 @@
+# Skill: Security and Privacy
+Threat-model auth, payment, booking, webhook, admin and provider credentials. Apply least privilege, object-level access checks, rate limits, secret management, encryption, secure headers and audit logging. Redact logs. Verify signatures and replay protection. Minimise personal data and location collection. Flag legal/compliance questions rather than inventing answers.

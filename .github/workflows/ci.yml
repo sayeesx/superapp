@@ -1,0 +1,64 @@
+name: CI — Sutra Super App
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: sutra
+          POSTGRES_PASSWORD: sutra_dev_password
+          POSTGRES_DB: sutra_db
+        ports:
+          - 5442:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6382:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://sutra:sutra_dev_password@localhost:5442/sutra_db?schema=public
+      REDIS_URL: redis://localhost:6382
+      JWT_ACCESS_SECRET: ci-test-access-secret-not-for-production-use-64-chars-long-0001
+      JWT_REFRESH_SECRET: ci-test-refresh-secret-not-for-production-use-64-chars-long-0002
+      PAYLOAD_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      RAZORPAY_KEY_ID: rzp_test_ci
+      RAZORPAY_KEY_SECRET: ci_razorpay_secret
+      RAZORPAY_WEBHOOK_SECRET: ci_razorpay_webhook_secret
+      PROVIDER_WEBHOOK_SECRET: ci_provider_webhook_secret
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build shared packages
+        run: npm run build:packages
+      - name: Prisma generate & migrate
+        run: npm run db:migrate -w @sutra/api
+      - name: Typecheck all workspaces
+        run: npm run typecheck
+      - name: Run unit & integration tests
+        run: npm test
+      - name: Build API, Worker, Web & Admin
+        run: npm run build

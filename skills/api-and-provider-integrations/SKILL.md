@@ -1,0 +1,2 @@
+# Skill: API and Provider Integrations
+Read provider docs and executed contract before coding. Record capabilities, scopes, geography, rate limits, branding, comparison permission, checkout mode and support responsibilities. Implement typed adapters. Verify webhooks, deduplicate events and handle timeouts. Do not scrape private APIs or bypass app restrictions. Clearly label live, sandbox, demo and deep-link modes.
