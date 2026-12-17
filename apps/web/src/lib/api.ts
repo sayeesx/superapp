@@ -1,5 +1,19 @@
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4100/v1';
+function resolveWebApiBase(): string {
+  const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (typeof window !== 'undefined' && window.location?.hostname) {
+    const host = window.location.hostname;
+    if (
+      host !== 'localhost' &&
+      host !== '127.0.0.1' &&
+      (!configured || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(configured))
+    ) {
+      return `http://${host}:4100/v1`;
+    }
+  }
+  return (configured || 'http://localhost:4100/v1').replace(/\/$/, '');
+}
+
+export const API_BASE_URL = resolveWebApiBase();
 
 export interface ApiErrorShape {
   code: string;

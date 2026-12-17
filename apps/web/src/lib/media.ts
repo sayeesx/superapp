@@ -1,0 +1,66 @@
+export const CATEGORY_3D_ICONS: Record<string, string> = {
+  mobility: '/images/cat-rides.png',
+  food: '/images/cat-food.png',
+  shopping: '/images/cat-instamart.png',
+  entertainment: '/images/cat-scenes.png',
+  travel_bus: '/images/cat-bus.png',
+  travel_hotel: '/images/cat-hotel.png',
+  travel_flight: '/images/cat-flight.png',
+  public_transit: '/images/cat-metro.png',
+  travel_train: '/images/cat-metro.png',
+};
+
+export const FOOD_CRAVINGS = [
+  { id: 'noodles', name: 'Noodles', href: '/food?cuisine=Noodles', image: '/images/plate-noodles.png' },
+  { id: 'shawarma', name: 'Shawarma', href: '/food?cuisine=Shawarma', image: '/images/plate-shawarma.png' },
+  { id: 'icecream', name: 'Ice Cream', href: '/food?cuisine=Ice%20Cream', image: '/images/plate-icecream.png' },
+  { id: 'biryani', name: 'Biryani', href: '/food?cuisine=Biryani', image: '/images/plate-biryani.png' },
+  { id: 'dosa', name: 'Dosa', href: '/food?cuisine=Dosa', image: '/images/plate-dosa.png' },
+];
+
+export const FEATURED_KITCHENS = [
+  {
+    id: 'paragon-kitchen',
+    name: 'Malabar Spice Kitchen',
+    cuisines: 'Malabar Biryani, Kerala, Seafood',
+    rating: '4.6',
+    eta: '25-30 mins',
+    priceForTwo: '₹450 for two',
+    offer: '₹120 OFF ABOVE ₹299',
+    image: 'https://images.unsplash.com/photo-1633945274405-b6c8069047b0?auto=format&fit=crop&w=700&q=80',
+    href: '/food?cuisine=Biryani',
+  },
+  {
+    id: 'dosa-house',
+    name: 'Ghee Roast & Filter Co.',
+    cuisines: 'South Indian, Dosa, Filter Coffee',
+    rating: '4.5',
+    eta: '18-22 mins',
+    priceForTwo: '₹280 for two',
+    offer: 'FREE DELIVERY',
+    image: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=700&q=80',
+    href: '/food?cuisine=South%20Indian',
+  },
+  {
+    id: 'tandoor-club',
+    name: 'Royal Tandoor & Curry',
+    cuisines: 'North Indian, Kebabs, Naan',
+    rating: '4.4',
+    eta: '30-35 mins',
+    priceForTwo: '₹550 for two',
+    offer: '40% OFF UPTO ₹100',
+    image: 'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=700&q=80',
+    href: '/food?cuisine=North%20Indian',
+  },
+  {
+    id: 'urban-burger',
+    name: 'Smash & Craft Burgers',
+    cuisines: 'Burgers, Loaded Fries, Shakes',
+    rating: '4.3',
+    eta: '20-25 mins',
+    priceForTwo: '₹400 for two',
+    offer: 'ITEMS AT ₹149',
+    image: 'https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=700&q=80',
+    href: '/food?cuisine=Burgers',
+  },
+];

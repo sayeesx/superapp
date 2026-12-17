@@ -383,4 +383,88 @@ describe('Sutra API — End-to-End Integration & Failure Tests', () => {
       .expect(200);
     expect(logs.body.some((l: { action: string }) => l.action === 'FEATURE_FLAG_UPDATED')).toBe(true);
   });
+
+  it('persists whole-rupee server-authoritative flight bookings with exact Passbook amount parity', async () => {
+    const search = await request(app.getHttpServer())
+      .post('/v1/searches')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({
+        categoryCode: 'travel_flight',
+        query: 'Economy',
+        origin: { name: 'COK (Kochi)' },
+        destination: { name: 'BLR (Bengaluru)' },
+        date: '2026-12-17',
+        passengers: 1,
+      })
+      .expect(201);
+
+    const quotes = search.body.comparableQuotes as Array<{
+      id: string;
+      amountMinor: number;
+      mode: string;
+      fareBreakdown: Array<{ amountMinor: number }>;
+      metadata: { dateFares?: Array<{ iso: string; fareMinor: number; level: string }> };
+    }>;
+    expect(quotes).toHaveLength(5);
+    for (const q of quotes) {
+      expect(q.mode).toBe('DEMO');
+      expect(q.amountMinor % 100).toBe(0);
+      expect(q.fareBreakdown.every((line) => line.amountMinor % 100 === 0)).toBe(true);
+      expect(q.fareBreakdown.reduce((sum, line) => sum + line.amountMinor, 0)).toBe(q.amountMinor);
+    }
+
+    const cheapest = quotes[0]!;
+    expect(cheapest.amountMinor).toBe(349100);
+    expect(cheapest.metadata.dateFares?.find((d) => d.iso === '2026-12-17')).toEqual({
+      iso: '2026-12-17',
+      fareMinor: 349100,
+      level: 'LOW',
+    });
+
+    const bookingRes = await request(app.getHttpServer())
+      .post('/v1/bookings')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .set('Idempotency-Key', `idem-flt-${crypto.randomUUID()}`)
+      .send({
+        quoteId: cheapest.id,
+        contactName: 'Arjun Menon',
+        contactPhone: '+919876543210',
+        selectedSeats: ['14A'],
+      })
+      .expect(201);
+
+    expect(bookingRes.body.booking.amountMinor).toBe(349100);
+    const bookingId = bookingRes.body.booking.id as string;
+
+    const intent = await request(app.getHttpServer())
+      .post(`/v1/bookings/${bookingId}/payment-intent`)
+      .set('Authorization', `Bearer ${customerToken}`)
+      .expect(201);
+    expect(intent.body.amountMinor).toBe(349100);
+
+    const authSim = await request(app.getHttpServer())
+      .post(`/v1/payments/${intent.body.paymentId}/sandbox-authorize`)
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ outcome: 'CAPTURED' })
+      .expect(201);
+
+    const verified = await request(app.getHttpServer())
+      .post('/v1/payments/verify')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send(authSim.body)
+      .expect(201);
+    expect(verified.body.bookingStatus).toBe('CONFIRMED');
+    expect(verified.body.pnrOrVoucherCode).toBeTruthy();
+
+    const passbook = await request(app.getHttpServer())
+      .get('/v1/bookings')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .expect(200);
+    const savedFlight = (passbook.body as Array<{ id: string; status: string; amountMinor: number }>).find(
+      (b) => b.id === bookingId,
+    );
+    expect(savedFlight).toBeDefined();
+    expect(savedFlight?.status).toBe('CONFIRMED');
+    expect(savedFlight?.amountMinor).toBe(cheapest.amountMinor);
+  });
 });

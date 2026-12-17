@@ -1,35 +1,45 @@
 /**
  * Sutra Central Design Token System
- * Brand identity: Warm Ivory canvas, Deep Ink typography, Terracotta-Vermilion primary accent.
+ * Brand identity: Careem-inspired Emerald Green + Talabat-inspired Vibrant Coral-Orange
+ * on a crisp white & cool-light super-app canvas.
  * Shared across Customer Web (Next.js), Admin Console (Next.js), and Customer Mobile (Expo RN).
  */
 
 export const colors = {
   brand: {
-    50: '#FFF4F0',
-    100: '#FFE4DB',
-    200: '#FFC5B3',
-    300: '#FF9B7D',
-    400: '#F06A43',
-    500: '#D94E28',
-    600: '#C84B28', // Primary interactive CTA (WCAG AA compliant with white text: 4.9:1)
-    700: '#A3381B',
-    800: '#842E18',
-    900: '#6B2615',
+    50: '#E6FAF0',
+    100: '#C2F2DA',
+    200: '#8CE5B8',
+    300: '#4DD491',
+    400: '#16C16D',
+    500: '#00B14F', // Careem signature emerald
+    600: '#008E3F', // Primary interactive CTA (WCAG AA compliant with white text)
+    700: '#007032',
+    800: '#005626',
+    900: '#003D1B',
+  },
+  talabat: {
+    50: '#FFF3EB',
+    100: '#FFE2D1',
+    200: '#FFC19E',
+    400: '#FF7A33',
+    500: '#FF5A00', // Talabat signature coral-orange
+    600: '#E04E00',
+    700: '#B83F00',
   },
   neutral: {
     0: '#FFFFFF',
-    50: '#FAF8F5', // Warm alabaster app canvas
-    100: '#F4F0EA', // Elevated muted surface
-    150: '#EAE4DC', // Subtle dividers & input fill
-    200: '#DDD5CA', // Borders
-    300: '#C4B9AB',
-    400: '#9A8F82',
-    500: '#72695E', // Secondary muted text (WCAG AA on #FAF8F5)
-    600: '#575047', // Primary secondary copy
-    700: '#3D3832',
-    800: '#25221E',
-    900: '#141311', // Deep ink primary text
+    50: '#F5F6F8', // Clean super-app light canvas
+    100: '#EEF0F3', // Elevated muted surface
+    150: '#E5E8ED', // Subtle dividers & input fill
+    200: '#DCE0E6', // Hairline card borders
+    300: '#C4CAD4',
+    400: '#8F98A6',
+    500: '#646E7D', // Secondary muted text
+    600: '#47505E', // Primary secondary copy
+    700: '#2E3540',
+    800: '#1C2129',
+    900: '#111418', // Crisp deep ink
   },
   semantic: {
     successBg: '#E9F7F1',
@@ -63,8 +73,8 @@ export const colors = {
 
 export const typography = {
   fontFamily: {
-    display: '"Plus Jakarta Sans", "Inter", "Noto Sans Devanagari", "Noto Sans Malayalam", system-ui, sans-serif',
-    sans: '"Inter", "Plus Jakarta Sans", "Noto Sans Devanagari", "Noto Sans Malayalam", system-ui, sans-serif',
+    display: '"Manrope", "Noto Sans Devanagari", "Noto Sans Malayalam", system-ui, sans-serif',
+    sans: '"Manrope", "Noto Sans Devanagari", "Noto Sans Malayalam", system-ui, sans-serif',
     mono: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
   },
   scale: {

@@ -3,27 +3,44 @@
 @tailwind utilities;
 
 :root {
-  --sutra-canvas: #faf8f5;
+  --sutra-canvas: #f5f6f8;
   --sutra-surface: #ffffff;
-  --sutra-ink: #141311;
-  --sutra-brand: #c84b28;
-  --sutra-border: #ddd5ca;
+  --sutra-ink: #111418;
+  --sutra-brand: #00b14f;
+  --sutra-accent: #ff5a00;
+  --sutra-border: #e2e6ec;
 }
 
 html,
 body {
   background-color: var(--sutra-canvas);
   color: var(--sutra-ink);
+  font-family: var(--font-manrope), 'Manrope', system-ui, sans-serif;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 *:focus-visible {
-  outline: 2px solid #c84b28;
+  outline: 2px solid #00b14f;
   outline-offset: 2px;
 }
 

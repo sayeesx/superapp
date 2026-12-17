@@ -1,18 +1,59 @@
 import React, { useState } from 'react';
+import { Text, TextInput } from 'react-native';
 import { Stack } from 'expo-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import {
+  useFonts,
+  Manrope_400Regular,
+  Manrope_500Medium,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+  Manrope_800ExtraBold,
+} from '@expo-google-fonts/manrope';
+
+// Ensure any unstyled Text / TextInput across the app defaults to Manrope
+const TextWithDefaults = Text as unknown as { defaultProps?: { style?: unknown } };
+TextWithDefaults.defaultProps = {
+  ...TextWithDefaults.defaultProps,
+  style: [{ fontFamily: 'Manrope_400Regular' }, TextWithDefaults.defaultProps?.style],
+};
+
+const InputWithDefaults = TextInput as unknown as { defaultProps?: { style?: unknown } };
+InputWithDefaults.defaultProps = {
+  ...InputWithDefaults.defaultProps,
+  style: [{ fontFamily: 'Manrope_400Regular' }, InputWithDefaults.defaultProps?.style],
+};
 
 export default function RootLayout() {
   const [queryClient] = useState(() => new QueryClient());
+  const [fontsLoaded] = useFonts({
+    Manrope_400Regular,
+    Manrope_500Medium,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
+    Manrope_800ExtraBold,
+  });
+
+  if (!fontsLoaded) {
+    return null;
+  }
 
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
-        <StatusBar style="dark" />
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="(tabs)" />
+        <StatusBar style="light" />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            animation: 'slide_from_right',
+            gestureEnabled: true,
+          }}
+        >
+          <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+          <Stack.Screen name="search" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="category/[code]" options={{ animation: 'slide_from_right' }} />
         </Stack>
       </QueryClientProvider>
     </SafeAreaProvider>

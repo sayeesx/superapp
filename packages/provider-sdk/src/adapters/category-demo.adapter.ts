@@ -13,6 +13,142 @@ function addMinutes(base: Date, mins: number): Date {
   return new Date(base.getTime() + mins * 60_000);
 }
 
+export type FlightFareLevel = 'LOW' | 'MEDIUM' | 'HIGH';
+
+export interface FlightDateFarePreview {
+  iso: string;
+  fareMinor: number;
+  level: FlightFareLevel;
+}
+
+const FLIGHT_DATE_CALENDAR_ISOS = [
+  '2026-12-17',
+  '2026-12-18',
+  '2026-12-19',
+  '2026-12-20',
+  '2026-12-21',
+  '2026-12-22',
+  '2026-12-23',
+  '2026-12-24',
+  '2026-12-25',
+  '2026-12-26',
+] as const;
+
+function extractIataCode(place: string): string {
+  const match = place.toUpperCase().match(/\b([A-Z]{3})\b/);
+  return match?.[1] ?? 'COK';
+}
+
+function getDomesticRouteProfile(originCode: string, destCode: string): {
+  routeFactor: number;
+  durationOffsetMin: number;
+} {
+  if (originCode === destCode) {
+    return { routeFactor: 1.0, durationOffsetMin: 0 };
+  }
+  const pair = [originCode, destCode].sort().join('-');
+  const shortHops = new Set([
+    'BLR-COK',
+    'BLR-MAA',
+    'COK-MAA',
+    'BLR-CCJ',
+    'CCJ-COK',
+    'BOM-GOI',
+    'BLR-HYD',
+    'BLR-GOI',
+    'HYD-MAA',
+  ]);
+  const mediumHops = new Set([
+    'COK-HYD',
+    'COK-GOI',
+    'BLR-BOM',
+    'BOM-HYD',
+    'BOM-MAA',
+    'BOM-CCJ',
+    'DEL-HYD',
+    'CCJ-MAA',
+    'CCJ-GOI',
+  ]);
+  const trunkHops = new Set(['BOM-COK', 'BOM-DEL', 'DEL-GOI', 'GOI-HYD', 'CCJ-HYD', 'GOI-MAA']);
+  const longHops = new Set(['COK-DEL', 'BLR-DEL', 'DEL-MAA', 'CCJ-DEL']);
+
+  if (shortHops.has(pair)) return { routeFactor: 1.0, durationOffsetMin: 0 };
+  if (mediumHops.has(pair)) return { routeFactor: 1.24, durationOffsetMin: 35 };
+  if (trunkHops.has(pair)) return { routeFactor: 1.38, durationOffsetMin: 50 };
+  if (longHops.has(pair)) return { routeFactor: 1.72, durationOffsetMin: 100 };
+  return { routeFactor: 1.18, durationOffsetMin: 25 };
+}
+
+export function getFlightDateDemandProfile(isoDate?: string): {
+  multiplier: number;
+  level: FlightFareLevel;
+} {
+  if (!isoDate) {
+    return { multiplier: 0.96, level: 'LOW' };
+  }
+  const mmdd = isoDate.slice(5, 10);
+  if (mmdd === '12-25') return { multiplier: 1.32, level: 'HIGH' };
+  if (mmdd === '12-26' || mmdd === '12-31' || mmdd === '01-01') {
+    return { multiplier: 1.26, level: 'HIGH' };
+  }
+  if (mmdd === '12-24') return { multiplier: 1.12, level: 'MEDIUM' };
+
+  const parsed = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) {
+    return { multiplier: 0.96, level: 'LOW' };
+  }
+  const dow = parsed.getUTCDay();
+  if (dow === 0) return { multiplier: 1.27, level: 'HIGH' };
+  if (dow === 6) return { multiplier: 1.24, level: 'HIGH' };
+  if (dow === 5 || dow === 1) return { multiplier: 1.08, level: 'MEDIUM' };
+  if (dow === 3) return { multiplier: 0.98, level: 'LOW' };
+  return { multiplier: 0.96, level: 'LOW' };
+}
+
+function getCabinProfile(query?: string): {
+  code: 'ECONOMY' | 'PREM_ECO' | 'BUSINESS';
+  label: string;
+  multiplier: number;
+  cabinBag: string;
+  checkBag: string;
+} {
+  const lower = (query ?? '').toLowerCase();
+  if (lower.includes('business')) {
+    return { code: 'BUSINESS', label: 'Business', multiplier: 2.15, cabinBag: '12 kg', checkBag: '30 kg' };
+  }
+  if (lower.includes('prem')) {
+    return { code: 'PREM_ECO', label: 'Prem Eco', multiplier: 1.38, cabinBag: '7 kg', checkBag: '20 kg' };
+  }
+  return { code: 'ECONOMY', label: 'Economy', multiplier: 1.0, cabinBag: '7 kg', checkBag: '15 kg' };
+}
+
+function computeArrivalClock(depClock: string, durationMin: number): string {
+  const [hhStr, mmStr] = depClock.split(':');
+  const startTotal = Number(hhStr || 0) * 60 + Number(mmStr || 0);
+  const endTotal = (startTotal + durationMin) % (24 * 60);
+  const hh = String(Math.floor(endTotal / 60)).padStart(2, '0');
+  const mm = String(endTotal % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+function computeFlightFareParts(
+  baseCarrierMinor: number,
+  routeFactor: number,
+  dateMultiplier: number,
+  cabinMultiplier: number,
+  tripMultiplier: number,
+  passengers: number,
+): { baseMinor: number; taxMinor: number; totalMinor: number } {
+  const safePassengers = Number.isFinite(passengers) ? Math.max(1, Math.round(passengers)) : 1;
+  const perPaxBase =
+    Math.round(
+      (baseCarrierMinor * routeFactor * dateMultiplier * cabinMultiplier * tripMultiplier) / 100,
+    ) * 100;
+  const baseMinor = perPaxBase * safePassengers;
+  const taxMinor = Math.round((baseMinor * 0.14) / 100) * 100;
+  return { baseMinor, taxMinor, totalMinor: baseMinor + taxMinor };
+}
+
 /**
  * Deterministic DEMO adapters for Public Transit, Flights, Food, Entertainment, and Shopping.
  * All clearly declare mode: 'DEMO' and never claim live inventory.
@@ -82,41 +218,99 @@ export class CategoryDemoAdapter implements ProviderAdapter {
     if (cat === 'travel_flight') {
       const origin = input.origin?.name?.trim() || 'COK (Kochi)';
       const dest = input.destination?.name?.trim() || 'BLR (Bengaluru)';
-      const passengers = Math.max(1, input.passengers || 1);
+      const originCode = extractIataCode(origin);
+      const destCode = extractIataCode(dest);
+      const passengers = Number.isFinite(input.passengers)
+        ? Math.max(1, Math.round(input.passengers))
+        : 1;
+      const isRoundTrip = Boolean(input.returnDate);
+      const tripMultiplier = isRoundTrip ? 1.92 : 1.0;
+
+      const routeProfile = getDomesticRouteProfile(originCode, destCode);
+      const demandProfile = getFlightDateDemandProfile(input.date);
+      const cabinProfile = getCabinProfile(input.query);
+
       const flights = [
-        { code: '6E-412', airline: 'IndiGo (Demo Fixture)', dep: '07:10', arr: '08:25', dur: 75, base: 345000, stops: 'Non-stop' },
-        { code: 'AI-508', airline: 'Air India (Demo Fixture)', dep: '13:45', arr: '15:05', dur: 80, base: 429000, stops: 'Non-stop' },
-        { code: 'QP-1304', airline: 'Akasa Air (Demo Fixture)', dep: '19:20', arr: '20:30', dur: 70, base: 319000, stops: 'Non-stop' },
+        { code: 'QP-1304', airline: 'Akasa Air', dep: '06:20', baseDur: 70, base: 319000, stops: 'Non-stop', offer: 'Flat ₹350 off with SUTRAFLY' },
+        { code: '6E-412', airline: 'IndiGo', dep: '07:10', baseDur: 75, base: 345000, stops: 'Non-stop', offer: 'Zero Convenience Fee (Demo)' },
+        { code: 'IX-1422', airline: 'Air India Express', dep: '10:35', baseDur: 80, base: 332000, stops: 'Non-stop', offer: 'Free Gourmair Snack Combo' },
+        { code: 'AI-508', airline: 'Air India', dep: '13:45', baseDur: 80, base: 429000, stops: 'Non-stop', offer: 'Complimentary Hot Meal + 15kg' },
+        { code: 'SG-714', airline: 'SpiceJet', dep: '19:15', baseDur: 85, base: 358000, stops: 'Non-stop', offer: 'Flat ₹300 off with SUTRAFLY' },
       ];
+
+      const cheapestCarrierBase = Math.min(...flights.map((f) => f.base));
+      const dateFares: FlightDateFarePreview[] = FLIGHT_DATE_CALENDAR_ISOS.map((iso) => {
+        const dp = getFlightDateDemandProfile(iso);
+        const fare = computeFlightFareParts(
+          cheapestCarrierBase,
+          routeProfile.routeFactor,
+          dp.multiplier,
+          cabinProfile.multiplier,
+          tripMultiplier,
+          passengers,
+        );
+        return { iso, fareMinor: fare.totalMinor, level: dp.level };
+      });
+
       return flights.map((f) => {
-        const baseMinor = f.base * passengers;
-        const taxMinor = Math.round(baseMinor * 0.14);
+        const dur = f.baseDur + routeProfile.durationOffsetMin;
+        const arr = computeArrivalClock(f.dep, dur);
+        const { baseMinor, taxMinor, totalMinor } = computeFlightFareParts(
+          f.base,
+          routeProfile.routeFactor,
+          demandProfile.multiplier,
+          cabinProfile.multiplier,
+          tripMultiplier,
+          passengers,
+        );
         return {
           providerCode: this.descriptor.code,
           providerName: this.descriptor.displayName,
-          providerQuoteRef: `FLT-DEMO-${f.code}-${passengers}`,
+          providerQuoteRef: `FLT-DEMO-${f.code}-${originCode}-${destCode}-${cabinProfile.code}-${isRoundTrip ? 'RT' : 'OW'}-${passengers}`,
           mode: 'DEMO',
           allowsCompetitiveComparison: true,
           supportsHostedCheckout: true,
-          title: `${f.airline} • ${f.code}`,
-          subtitle: `${origin} → ${dest} • ${f.dep} – ${f.arr} • ${f.stops}`,
-          vehicleOrProductClass: 'ECONOMY',
-          amountMinor: baseMinor + taxMinor,
+          title: `${f.airline} (Demo Fixture) • ${f.code}`,
+          subtitle: `${origin} → ${dest} • ${f.dep} – ${arr} • ${f.stops}${isRoundTrip ? ' • Round Trip' : ''}`,
+          vehicleOrProductClass: cabinProfile.code,
+          amountMinor: totalMinor,
           currency: 'INR',
           fareType: 'UPFRONT',
           pickupEtaMinutes: null,
-          estimatedDurationMinutes: f.dur,
+          estimatedDurationMinutes: dur,
           availabilityStatus: 'AVAILABLE',
           quotedAt: now,
           expiresAt: addMinutes(now, 10),
           fareBreakdown: [
-            { code: 'AIR_BASE', label: `Economy base fare (${passengers} pax)`, amountMinor: baseMinor, currency: 'INR' },
+            {
+              code: 'AIR_BASE',
+              label: `${cabinProfile.label} ${isRoundTrip ? 'return ' : ''}base fare (${passengers} pax)`,
+              amountMinor: baseMinor,
+              currency: 'INR',
+            },
             { code: 'AIR_TAX', label: 'Airport UDF, PSF & GST', amountMinor: taxMinor, currency: 'INR' },
           ],
           cancellationPolicy: 'Demo airline fare rules: ₹3,000 airline fee up to 4h before departure.',
           fulfilmentOwner: this.descriptor.fulfilmentOwner,
           deepLinkUrl: null,
-          metadata: { flightNo: f.code, origin, destination: dest, departure: f.dep, arrival: f.arr, stops: f.stops, passengers },
+          metadata: {
+            flightNo: f.code,
+            airlineName: f.airline,
+            origin,
+            destination: dest,
+            departure: f.dep,
+            arrival: arr,
+            stops: f.stops,
+            passengers,
+            cabin: cabinProfile.label,
+            tripType: isRoundTrip ? 'ROUND_TRIP' : 'ONE_WAY',
+            returnDate: input.returnDate ?? null,
+            fareLevel: demandProfile.level,
+            dateFares,
+            offerText: f.offer,
+            cabinBag: cabinProfile.cabinBag,
+            checkBag: cabinProfile.checkBag,
+          },
         };
       });
     }

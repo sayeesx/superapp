@@ -11,13 +11,23 @@ async function bootstrap() {
 
   app.use(helmet());
   app.enableCors({
-    origin: [
-      process.env['WEB_URL'] || 'http://localhost:3100',
-      process.env['ADMIN_URL'] || 'http://localhost:3101',
-      'http://localhost:8081',
-      'http://127.0.0.1:3100',
-      'http://127.0.0.1:3101',
-    ],
+    origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
+      if (!origin) return callback(null, true);
+      const allowed = [
+        process.env['WEB_URL'] || 'http://localhost:3100',
+        process.env['ADMIN_URL'] || 'http://localhost:3101',
+        'http://localhost:8081',
+        'http://127.0.0.1:3100',
+        'http://127.0.0.1:3101',
+      ];
+      if (
+        allowed.includes(origin) ||
+        /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/.test(origin)
+      ) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
     credentials: true,
     allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Request-Id'],
   });
@@ -37,8 +47,8 @@ async function bootstrap() {
   SwaggerModule.setup('v1/docs', app, document);
 
   const port = Number(process.env['API_PORT'] || 4100);
-  await app.listen(port);
-  console.log(`Sutra API listening on http://localhost:${port}/v1 (OpenAPI: http://localhost:${port}/v1/docs)`);
+  await app.listen(port, '0.0.0.0');
+  console.log(`Sutra API listening on http://0.0.0.0:${port}/v1 (OpenAPI: http://localhost:${port}/v1/docs)`);
 }
 
 bootstrap();

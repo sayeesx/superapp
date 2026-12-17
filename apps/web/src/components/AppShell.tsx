@@ -8,18 +8,75 @@ import {
   Car,
   ChevronDown,
   Compass,
+  Film,
   Globe,
   Home,
-  MapPin,
   Search,
   Shield,
+  ShoppingBasket,
+  TramFront,
   User,
+  UtensilsCrossed,
   WifiOff,
   X,
 } from 'lucide-react';
 import { apiRequest, ApiClientError } from '@/lib/api';
 import { INDIAN_CITIES, useApp } from '@/lib/app-context';
 import { COPY, type SupportedLocale } from '@/lib/i18n';
+import { useTypewriter } from '@/lib/useTypewriter';
+
+const WEB_HEADER_TABS = [
+  {
+    key: 'food',
+    href: '/food',
+    label: 'Food',
+    eta: '25 mins',
+    img: '/images/cat-food.png',
+    headerBg: '#4A1403',
+    activeBg: '#E65100',
+    gradientFrom: '#E65100',
+    gradientVia: '#F97316',
+    words: ['biryani', 'masala dosa', 'shawarma', 'noodles', 'ice cream'],
+  },
+  {
+    key: 'shopping',
+    href: '/shopping',
+    label: 'Instamart',
+    eta: '8 mins',
+    img: '/images/cat-instamart.png',
+    headerBg: '#042E1D',
+    activeBg: '#0D8D5C',
+    gradientFrom: '#0D8D5C',
+    gradientVia: '#14A86F',
+    words: ['milk & bread', 'stationery', 'fresh mangoes', 'filter coffee', 'snacks'],
+  },
+  {
+    key: 'mobility',
+    href: '/mobility',
+    label: 'Rides',
+    eta: '3 mins',
+    img: '/images/cat-rides.png',
+    headerBg: '#0F172A',
+    activeBg: '#1E293B',
+    gradientFrom: '#1E293B',
+    gradientVia: '#334155',
+    words: ['Cochin Airport', 'LuLu Mall', 'Infopark', 'Ernakulam South'],
+  },
+  {
+    key: 'entertainment',
+    href: '/entertainment',
+    label: 'Movies',
+    eta: 'Tonight',
+    img: '/images/cat-scenes.png',
+    headerBg: '#3B0726',
+    activeBg: '#B81D6B',
+    gradientFrom: '#B81D6B',
+    gradientVia: '#DB2777',
+    words: ['Empuraan IMAX', 'PVR LuLu Mall', 'comedy night', 'live concerts'],
+  },
+] as const;
+
+const WEB_DEFAULT_WORDS = ['cab', 'food', 'stationery', 'metro', 'hotels', 'intercity bus', 'movies'];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -40,6 +97,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const t = COPY[locale];
   const [cityModalOpen, setCityModalOpen] = useState(false);
+  const [selectedTabKey, setSelectedTabKey] = useState<string | null>(null);
+
+  const inferredTabKey = pathname.startsWith('/food')
+    ? 'food'
+    : pathname.startsWith('/mobility')
+      ? 'mobility'
+      : pathname.startsWith('/entertainment')
+        ? 'entertainment'
+        : pathname.startsWith('/shopping')
+          ? 'shopping'
+          : selectedTabKey || 'shopping';
+
+  const currentWebTab =
+    WEB_HEADER_TABS.find((tab) => tab.key === inferredTabKey) || WEB_HEADER_TABS[1]!;
+
+  const isExplicitTab = selectedTabKey !== null || pathname !== '/';
+  const typedText = useTypewriter(
+    isExplicitTab ? [...currentWebTab.words] : WEB_DEFAULT_WORDS,
+  );
 
   // OTP Auth modal state
   const [phone, setPhone] = useState('+919876543210');
@@ -114,94 +190,167 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Top Navigation */}
-      <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <Link href="/" className="flex items-center gap-2.5 group">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white font-display font-extrabold text-lg shadow-sm">
-                S
-              </div>
-              <div>
-                <div className="font-display text-lg font-extrabold tracking-tight text-ink leading-none">
-                  Sutra
+      {/* Top Navigation — Dynamic 4-Theme Swiggy/Instamart Curved Header with Gradient Search */}
+      <header
+        className="sticky top-0 z-30 text-white transition-colors duration-300"
+        style={{ backgroundColor: currentWebTab.headerBg }}
+      >
+        <div className="mx-auto max-w-6xl px-4 pt-3">
+          {/* Top Row: Compact Bold ETA + Address + Profile Circle */}
+          <div className="flex items-center justify-between gap-3 pb-3">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <Link
+                href="/"
+                onClick={() => setSelectedTabKey(null)}
+                className="hidden sm:flex items-center gap-2 shrink-0 group"
+              >
+                <div
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-white font-display font-extrabold text-lg shadow-sm transition-colors"
+                  style={{ backgroundColor: currentWebTab.activeBg }}
+                >
+                  S
                 </div>
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted mt-0.5">
-                  India Super App • Sandbox
-                </div>
-              </div>
-            </Link>
+              </Link>
 
-            <button
-              type="button"
-              onClick={() => setCityModalOpen(true)}
-              aria-label="Select city"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-muted transition-colors"
-            >
-              <MapPin className="w-3.5 h-3.5 text-brand-600" />
-              <span>{city}</span>
-              <ChevronDown className="w-3.5 h-3.5 text-ink-muted" />
-            </button>
+              <button
+                type="button"
+                onClick={() => setCityModalOpen(true)}
+                aria-label="Select city"
+                className="text-left min-w-0 group"
+              >
+                <div className="font-display text-xl font-extrabold tracking-tight text-white leading-none">
+                  {currentWebTab.eta}
+                </div>
+                <div className="mt-1 flex items-center gap-1 text-xs text-white/90 truncate">
+                  <span className="font-bold text-white">
+                    To {user ? user.displayName.split(' ')[0] : 'You'}:
+                  </span>
+                  <span className="truncate text-white/80">MG Road, {city}</span>
+                  <ChevronDown className="w-3.5 h-3.5 text-white/80 shrink-0 group-hover:translate-y-0.5 transition-transform" />
+                </div>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="hidden lg:flex items-center rounded-full bg-white/10 p-0.5 border border-white/10">
+                {(['en-IN', 'hi-IN', 'ml-IN'] as SupportedLocale[]).map((loc) => (
+                  <button
+                    key={loc}
+                    type="button"
+                    onClick={() => setLocale(loc)}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                      locale === loc ? 'bg-white text-ink shadow-sm' : 'text-white/75 hover:text-white'
+                    }`}
+                  >
+                    {COPY[loc].localeLabel}
+                  </button>
+                ))}
+              </div>
+
+              <Link
+                href="/bookings"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/10 px-3 py-1.5 text-xs font-semibold text-white transition-colors"
+              >
+                <Briefcase className="w-3.5 h-3.5" />
+                <span>Orders</span>
+              </Link>
+
+              {user ? (
+                <Link
+                  href="/profile"
+                  aria-label="Open profile"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#111418] font-extrabold text-xs shadow-sm hover:scale-105 transition-transform"
+                >
+                  {user.displayName.charAt(0).toUpperCase()}
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={openAuthModal}
+                  aria-label="Sign in"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#374151] shadow-sm hover:scale-105 transition-transform"
+                >
+                  <User className="w-4 h-4" />
+                </button>
+              )}
+            </div>
           </div>
 
-          {/* Desktop Navigation */}
-          <nav aria-label="Primary" className="hidden md:flex items-center gap-1">
-            {navItems.map((item) => {
-              const active =
-                item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
+          {/* 4 Dynamic-Sized Curved Folder Tabs (Food, Instamart, Rides, Movies) */}
+          <nav
+            aria-label="Primary categories"
+            className="flex items-end gap-1.5 sm:gap-2 pt-1"
+          >
+            {WEB_HEADER_TABS.map((tab) => {
+              const active = tab.key === currentWebTab.key;
               return (
                 <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${
+                  key={tab.key}
+                  href={tab.href}
+                  onClick={() => setSelectedTabKey(tab.key)}
+                  style={{
+                    flex: active ? 1.24 : 0.92,
+                    backgroundColor: active ? tab.activeBg : 'rgba(255,255,255,0.07)',
+                  }}
+                  className={`group flex sm:max-w-[140px] flex-col items-center justify-center gap-1 rounded-t-[20px] px-2 transition-all duration-200 ${
                     active
-                      ? 'bg-brand-50 text-brand-700'
-                      : 'text-ink-secondary hover:bg-muted hover:text-ink'
+                      ? 'text-white border-t border-x border-white/40 pt-3 pb-2.5 -mb-[1px]'
+                      : 'text-white/75 hover:text-white border-t border-x border-white/10 pt-2 pb-2'
                   }`}
                 >
-                  {item.label}
+                  <img
+                    src={tab.img}
+                    alt={tab.label}
+                    className={`object-contain drop-shadow-md transition-all ${
+                      active ? 'h-11 w-11' : 'h-8 w-8 opacity-90'
+                    }`}
+                  />
+                  <span className={`text-[11px] leading-none ${active ? 'font-bold' : 'font-medium'}`}>
+                    {tab.label}
+                  </span>
                 </Link>
               );
             })}
           </nav>
+        </div>
 
-          <div className="flex items-center gap-2">
-            {/* Language Switcher */}
-            <div className="hidden sm:flex items-center rounded-full border border-line bg-surface p-0.5">
-              {(['en-IN', 'hi-IN', 'ml-IN'] as SupportedLocale[]).map((loc) => (
-                <button
-                  key={loc}
-                  type="button"
-                  onClick={() => setLocale(loc)}
-                  className={`rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${
-                    locale === loc
-                      ? 'bg-ink text-white'
-                      : 'text-ink-secondary hover:text-ink'
-                  }`}
-                >
-                  {COPY[loc].localeLabel}
-                </button>
-              ))}
-            </div>
-
-            {user ? (
+        {/* Smooth Multi-Stop Gradient Blending Seamlessly Into Home Canvas */}
+        <div
+          className="w-full pt-3 pb-7 px-4 -mb-4 transition-all duration-300"
+          style={{
+            background: `linear-gradient(180deg, ${currentWebTab.gradientFrom} 0%, ${currentWebTab.gradientVia} 32%, color-mix(in srgb, ${currentWebTab.gradientVia} 25%, #F5F6F8) 68%, #F5F6F8 100%)`,
+          }}
+        >
+          <div className="mx-auto max-w-6xl">
+            {currentWebTab.key === 'mobility' ? (
               <Link
-                href="/profile"
-                className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink hover:bg-muted"
+                href="/mobility"
+                className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-2xl bg-white px-4 py-2.5 shadow-card border border-line/60 text-ink"
               >
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-brand-700 font-bold">
-                  {user.displayName.charAt(0).toUpperCase()}
-                </span>
-                <span className="hidden sm:inline max-w-[110px] truncate">{user.displayName}</span>
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#0D8D5C] shrink-0" />
+                  <span className="text-xs font-semibold text-ink truncate">From: MG Road, {city}</span>
+                </div>
+                <span className="hidden sm:inline text-line">|</span>
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <span className="h-2.5 w-2.5 bg-ink shrink-0" />
+                  <span className="text-xs font-medium text-ink-secondary truncate">
+                    Where to? {typedText}
+                    <span className="text-ink-muted">|</span>
+                  </span>
+                </div>
               </Link>
             ) : (
-              <button
-                type="button"
-                onClick={openAuthModal}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink/90"
+              <Link
+                href="/search"
+                className="flex items-center gap-2.5 rounded-2xl bg-white px-4 h-11 shadow-card border border-line/60 text-ink-secondary hover:border-ink/30 transition-colors"
               >
-                {t.signIn}
-              </button>
+                <Search className="w-4 h-4 shrink-0" style={{ color: currentWebTab.headerBg }} />
+                <span className="text-xs sm:text-sm font-medium truncate">
+                  {isExplicitTab ? `Search for '${typedText}'` : `Search for ${typedText}`}
+                  <span className="text-ink-muted">|</span>
+                </span>
+              </Link>
             )}
           </div>
         </div>

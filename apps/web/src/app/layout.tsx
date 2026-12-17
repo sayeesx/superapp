@@ -1,20 +1,13 @@
 import type { Metadata } from 'next';
-import { Inter, Noto_Sans_Devanagari, Noto_Sans_Malayalam, Plus_Jakarta_Sans } from 'next/font/google';
+import { Manrope, Noto_Sans_Devanagari, Noto_Sans_Malayalam } from 'next/font/google';
 import { AppShell } from '@/components/AppShell';
 import { AppProviders } from '@/lib/app-context';
 import './globals.css';
 
-const plusJakarta = Plus_Jakarta_Sans({
+const manrope = Manrope({
   subsets: ['latin'],
-  weight: ['500', '600', '700', '800'],
-  variable: '--font-display',
-  display: 'swap',
-});
-
-const inter = Inter({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-sans',
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-manrope',
   display: 'swap',
 });
 
@@ -42,7 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en-IN"
-      className={`${plusJakarta.variable} ${inter.variable} ${notoDevanagari.variable} ${notoMalayalam.variable}`}
+      className={`${manrope.variable} ${notoDevanagari.variable} ${notoMalayalam.variable}`}
     >
       <body className="font-sans">
         <AppProviders>
