@@ -29,6 +29,10 @@ import { PrimaryButton } from '../../src/components/MobilePrimitives';
 import { SutraLottie } from '../../src/components/SutraLottie';
 import { CoverImage } from '../../src/components/CoverImage';
 import { BookingSuccessModal, type TicketPassPayload } from '../../src/components/BookingSuccessModal';
+import {
+  SutraCashfreeCheckoutModal,
+  type CashfreeCheckoutOrderRequest,
+} from '../../src/components/SutraCashfreeCheckoutModal';
 import { MoviesScreen } from '../../src/screens/MoviesScreen';
 import { FlightsScreen } from '../../src/screens/FlightsScreen';
 import { RidesScreen } from '../../src/screens/RidesScreen';
@@ -169,6 +173,17 @@ function StandardCategoryScreen({ categoryCode }: { categoryCode: string }) {
   const [selectedSeatsByQuote, setSelectedSeatsByQuote] = useState<Record<string, string>>({});
   const [expandedQuoteId, setExpandedQuoteId] = useState<string | null>(null);
   const [confirmedTicket, setConfirmedTicket] = useState<TicketPassPayload | null>(null);
+  const [pendingCheckout, setPendingCheckout] = useState<{
+    order: CashfreeCheckoutOrderRequest;
+    onConfirmedPass: (verified: {
+      clientReference: string;
+      pnrOrVoucherCode?: string | null;
+      gatewayOrderRef: string;
+      gatewayPaymentRef?: string | null;
+      amountMinor: number;
+      currency: string;
+    }) => TicketPassPayload;
+  } | null>(null);
 
   // Hotel Nights & Wishlist state
   const [hotelNights, setHotelNights] = useState(1);
@@ -278,66 +293,72 @@ function StandardCategoryScreen({ categoryCode }: { categoryCode: string }) {
       }
       return;
     }
-    if (!user) {
-      setStatusMsg('Sign in on the Account tab first to confirm your sandbox booking.');
-      return;
-    }
-    setLoading(true);
     setStatusMsg(null);
     const chosenSeat = selectedSeatsByQuote[quote.id] || 'L1';
-    try {
-      const booking = await mobileApiRequest<{ booking: { id: string; clientReference: string } }>('/bookings', {
-        method: 'POST',
-        idempotencyKey: `cat-${quote.id.slice(0, 8)}-${Date.now()}`,
-        body: {
-          quoteId: quote.id,
-          contactName: user.displayName,
-          contactPhone: user.phoneE164,
-          selectedSeats: categoryCode === 'travel_bus' ? [chosenSeat] : undefined,
-        },
-      });
-      const intent = await mobileApiRequest<{ paymentId: string }>(`/bookings/${booking.booking.id}/payment-intent`, {
-        method: 'POST',
-      });
-      const auth = await mobileApiRequest<Record<string, unknown>>(`/payments/${intent.paymentId}/sandbox-authorize`, {
-        method: 'POST',
-        body: { outcome: 'CAPTURED' },
-      });
-      const verified = await mobileApiRequest<{ bookingStatus: string; pnrOrVoucherCode?: string }>('/payments/verify', {
-        method: 'POST',
-        body: auth,
-      });
+    const isBus = categoryCode === 'travel_bus';
 
-      const isBus = categoryCode === 'travel_bus';
-      setConfirmedTicket({
+    setPendingCheckout({
+      order: {
+        title: quote.title,
+        subtitle: isBus
+          ? `Berth ${chosenSeat} • ${quote.providerName}`
+          : `${hotelNights} Night${hotelNights > 1 ? 's' : ''} • ${quote.vehicleOrProductClass}`,
+        providerName: quote.providerName,
+        accentColor: meta.iconColor,
+        previewAmountMinor: quote.amountMinor,
+        currency: quote.currency,
+        fareLines: quote.fareBreakdown?.map((f) => ({
+          label: f.label,
+          amountMinor: f.amountMinor,
+        })),
+        createServerBooking: async () => {
+          const currentUser = useSessionStore.getState().user;
+          if (!currentUser) throw new Error('Sign in required to confirm booking.');
+          const booking = await mobileApiRequest<{
+            booking: { id: string; clientReference: string; amountMinor: number; currency?: string };
+          }>('/bookings', {
+            method: 'POST',
+            idempotencyKey: `cat-${quote.id.slice(0, 8)}-${Date.now()}`,
+            body: {
+              quoteId: quote.id,
+              contactName: currentUser.displayName,
+              contactPhone: currentUser.phoneE164,
+              selectedSeats: isBus ? [chosenSeat] : undefined,
+            },
+          });
+          return {
+            bookingId: booking.booking.id,
+            clientReference: booking.booking.clientReference,
+            amountMinor: booking.booking.amountMinor,
+            currency: booking.booking.currency || quote.currency,
+          };
+        },
+      },
+      onConfirmedPass: (verified) => ({
         kind: isBus ? 'BUS' : 'HOTEL',
         mode: quote.mode,
         headline: isBus ? 'Bus e-Ticket Confirmed!' : 'Hotel Voucher Issued!',
         subheadline: quote.title,
-        referenceCode: verified.pnrOrVoucherCode || booking.booking.clientReference,
+        referenceCode: verified.pnrOrVoucherCode || verified.clientReference,
         primaryBadge: isBus ? `Berth ${chosenSeat}` : `${hotelNights} Night${hotelNights > 1 ? 's' : ''}`,
-        amountMinor: isBus ? quote.amountMinor : quote.amountMinor * hotelNights,
-        currency: quote.currency,
+        amountMinor: verified.amountMinor,
+        currency: verified.currency,
         fields: isBus
           ? [
               { label: 'Route', value: `${String(quote.metadata['origin'] || 'Origin')} → ${String(quote.metadata['destination'] || 'Dest')}` },
               { label: 'Departure', value: String(quote.metadata['departureTime'] || '22:15') },
-              { label: 'Boarding', value: String(quote.metadata['boardingPoint'] || 'Central Hub') },
               { label: 'Berth / Seat', value: chosenSeat },
+              { label: 'Payment Ref', value: verified.gatewayPaymentRef || verified.gatewayOrderRef },
             ]
           : [
               { label: 'Property', value: quote.title },
-              { label: 'Stay Length', value: `${hotelNights} night${hotelNights > 1 ? 's' : ''}` },
-              { label: 'Check-In', value: String(quote.metadata['checkIn'] || 'Tomorrow 14:00') },
               { label: 'Room Plan', value: quote.vehicleOrProductClass },
+              { label: 'Check-In', value: String(quote.metadata['checkIn'] || 'Tomorrow 14:00') },
+              { label: 'Payment Ref', value: verified.gatewayPaymentRef || verified.gatewayOrderRef },
             ],
-        footerNote: `${quote.mode} verified voucher • Present reference at boarding/reception.`,
-      });
-    } catch (e) {
-      setStatusMsg(e instanceof Error ? e.message : 'Booking failed');
-    } finally {
-      setLoading(false);
-    }
+        footerNote: `Verified via Cashfree PG • Present reference at boarding/reception.`,
+      }),
+    });
   }
 
   const filteredMartItems =
@@ -377,22 +398,76 @@ function StandardCategoryScreen({ categoryCode }: { categoryCode: string }) {
   }
 
   function issueDemoMetroPass() {
-    setConfirmedTicket({
-      kind: 'METRO',
-      mode: 'DEMO',
-      headline: 'Metro QR Pass Ready!',
-      subheadline: `${selectedMetro.from} → ${selectedMetro.to} • ${selectedMetro.line}`,
-      referenceCode: `KMRL-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
-      primaryBadge: `${metroPax} PAX QR`,
-      amountMinor: selectedMetro.fareMinor * metroPax,
-      currency: 'INR',
-      fields: [
-        { label: 'Origin', value: selectedMetro.from },
-        { label: 'Destination', value: selectedMetro.to },
-        { label: 'Stops / ETA', value: `${selectedMetro.stops} stops • ${selectedMetro.duration}` },
-        { label: 'Validity', value: '120 mins from issue' },
-      ],
-      footerNote: 'Demo Transit QR • Tap QR directly on AFC entry gate reader.',
+    const metroSnap = selectedMetro;
+    const paxSnap = metroPax;
+    setPendingCheckout({
+      order: {
+        title: `${metroSnap.from} → ${metroSnap.to}`,
+        subtitle: `${metroSnap.line} • ${paxSnap} Passenger${paxSnap > 1 ? 's' : ''}`,
+        providerName: 'Kochi Metro / Water Metro',
+        accentColor: '#0D8D5C',
+        previewAmountMinor: metroSnap.fareMinor * paxSnap,
+        currency: 'INR',
+        fareLines: [
+          { label: `Single journey QR × ${paxSnap}`, amountMinor: metroSnap.fareMinor * paxSnap },
+        ],
+        createServerBooking: async () => {
+          const currentUser = useSessionStore.getState().user;
+          if (!currentUser) throw new Error('Sign in required to issue Metro QR Pass.');
+          const searchRes = await mobileApiRequest<{ comparableQuotes: Array<{ id: string }> }>(
+            '/searches',
+            {
+              method: 'POST',
+              body: {
+                categoryCode: 'public_transit',
+                origin: { name: metroSnap.from },
+                destination: { name: metroSnap.to },
+                passengers: paxSnap,
+              },
+            },
+          );
+          const quoteId = searchRes.comparableQuotes?.[0]?.id;
+          if (!quoteId) throw new Error('Metro transit quote unavailable.');
+
+          const booking = await mobileApiRequest<{
+            booking: { id: string; clientReference: string; amountMinor: number; currency?: string };
+          }>('/bookings', {
+            method: 'POST',
+            idempotencyKey: `mtr-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            body: {
+              quoteId,
+              contactName: currentUser.displayName,
+              contactPhone: currentUser.phoneE164,
+              travellers: Array.from({ length: paxSnap }, (_, idx) => ({
+                fullName: idx === 0 ? currentUser.displayName : `Passenger ${idx + 1}`,
+              })),
+            },
+          });
+          return {
+            bookingId: booking.booking.id,
+            clientReference: booking.booking.clientReference,
+            amountMinor: booking.booking.amountMinor,
+            currency: booking.booking.currency || 'INR',
+          };
+        },
+      },
+      onConfirmedPass: (verified) => ({
+        kind: 'METRO',
+        mode: 'SANDBOX',
+        headline: 'Metro QR Pass Ready!',
+        subheadline: `${metroSnap.from} → ${metroSnap.to} • ${metroSnap.line}`,
+        referenceCode: verified.pnrOrVoucherCode || verified.clientReference,
+        primaryBadge: `${paxSnap} PAX QR`,
+        amountMinor: verified.amountMinor,
+        currency: verified.currency,
+        fields: [
+          { label: 'Origin', value: metroSnap.from },
+          { label: 'Destination', value: metroSnap.to },
+          { label: 'Stops / ETA', value: `${metroSnap.stops} stops • ${metroSnap.duration}` },
+          { label: 'Payment Ref', value: verified.gatewayPaymentRef || verified.gatewayOrderRef },
+        ],
+        footerNote: 'Verified via Cashfree PG • Tap QR directly on AFC entry gate reader.',
+      }),
     });
   }
 
@@ -1043,6 +1118,19 @@ function StandardCategoryScreen({ categoryCode }: { categoryCode: string }) {
           </Pressable>
         </View>
       )}
+
+      <SutraCashfreeCheckoutModal
+        visible={Boolean(pendingCheckout)}
+        order={pendingCheckout?.order ?? null}
+        onClose={() => setPendingCheckout(null)}
+        onSuccess={(verified) => {
+          const buildPass = pendingCheckout?.onConfirmedPass;
+          setPendingCheckout(null);
+          if (buildPass) {
+            setConfirmedTicket(buildPass(verified));
+          }
+        }}
+      />
 
       <BookingSuccessModal
         visible={Boolean(confirmedTicket)}

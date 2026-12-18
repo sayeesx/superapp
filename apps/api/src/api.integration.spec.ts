@@ -1,10 +1,11 @@
-import 'dotenv/config';
+import { loadMonorepoEnv } from './common/env.util';
+loadMonorepoEnv();
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import crypto from 'crypto';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from './app.module';
 import {
   computeHmacSha256,
@@ -13,6 +14,7 @@ import {
   redactSensitiveData,
 } from './common/crypto.util';
 import { StandardExceptionFilter } from './common/http.util';
+import { CashfreeGatewayService } from './modules/payments/cashfree.service';
 
 describe('Sutra API — End-to-End Integration & Failure Tests', () => {
   let app: INestApplication;
@@ -34,7 +36,7 @@ describe('Sutra API — End-to-End Integration & Failure Tests', () => {
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
+    app = moduleRef.createNestApplication({ rawBody: true });
     app.setGlobalPrefix('v1');
     app.useGlobalFilters(new StandardExceptionFilter());
     await app.init();
@@ -157,10 +159,11 @@ describe('Sutra API — End-to-End Integration & Failure Tests', () => {
       .set('Authorization', `Bearer ${secondUserToken}`)
       .expect(403);
 
-    // 6. Create payment intent
+    // 6. Create payment intent (legacy Razorpay-compatible path)
     const intent = await request(app.getHttpServer())
       .post(`/v1/bookings/${bookingId}/payment-intent`)
       .set('Authorization', `Bearer ${customerToken}`)
+      .send({ gateway: 'razorpay' })
       .expect(201);
 
     // 7. Forged signature MUST be rejected
@@ -267,6 +270,7 @@ describe('Sutra API — End-to-End Integration & Failure Tests', () => {
     const intent = await request(app.getHttpServer())
       .post(`/v1/bookings/${booking.body.booking.id}/payment-intent`)
       .set('Authorization', `Bearer ${customerToken}`)
+      .send({ gateway: 'razorpay' })
       .expect(201);
 
     const authSim = await request(app.getHttpServer())
@@ -307,6 +311,7 @@ describe('Sutra API — End-to-End Integration & Failure Tests', () => {
     const intent = await request(app.getHttpServer())
       .post(`/v1/bookings/${booking.body.booking.id}/payment-intent`)
       .set('Authorization', `Bearer ${customerToken}`)
+      .send({ gateway: 'razorpay' })
       .expect(201);
 
     const authSim = await request(app.getHttpServer())
@@ -439,6 +444,7 @@ describe('Sutra API — End-to-End Integration & Failure Tests', () => {
     const intent = await request(app.getHttpServer())
       .post(`/v1/bookings/${bookingId}/payment-intent`)
       .set('Authorization', `Bearer ${customerToken}`)
+      .send({ gateway: 'razorpay' })
       .expect(201);
     expect(intent.body.amountMinor).toBe(349100);
 
@@ -466,5 +472,273 @@ describe('Sutra API — End-to-End Integration & Failure Tests', () => {
     expect(savedFlight).toBeDefined();
     expect(savedFlight?.status).toBe('CONFIRMED');
     expect(savedFlight?.amountMinor).toBe(cheapest.amountMinor);
+  });
+
+  it('completes Cashfree Element/PG vertical slice: order creation, server-side verification, unpaid/mismatch rejection, webhook HMAC & dedupe, and auto-refund', async () => {
+    const cfService = app.get(CashfreeGatewayService);
+
+    // 1. Verify Instamart server-authoritative basket pricing (ignores client-supplied tampered prices)
+    const shopSearch = await request(app.getHttpServer())
+      .post('/v1/searches')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ categoryCode: 'shopping' })
+      .expect(201);
+    const shopQuote = shopSearch.body.comparableQuotes[0];
+
+    const shopBooking = await request(app.getHttpServer())
+      .post('/v1/bookings')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .set('Idempotency-Key', `idem-cf-shop-${crypto.randomUUID()}`)
+      .send({
+        quoteId: shopQuote.id,
+        contactName: 'Arjun Menon',
+        contactPhone: '+919876543210',
+        cartItems: [
+          // Client attempts ₹1 tampered price — server MUST compute authoritative ₹149 + ₹15 delivery = ₹164
+          { itemId: 'avocado', name: 'Tropical Avocado', quantity: 1, unitPriceMinor: 100 },
+        ],
+      })
+      .expect(201);
+    expect(shopBooking.body.booking.amountMinor).toBe(16400);
+
+    const mockOrderId = `sutra_cf_mock_${crypto.randomBytes(5).toString('hex')}`;
+    const createOrderSpy = vi.spyOn(cfService, 'createOrder').mockResolvedValueOnce({
+      cf_order_id: `cf_ord_${crypto.randomBytes(4).toString('hex')}`,
+      order_id: mockOrderId,
+      order_amount: 164.0,
+      order_currency: 'INR',
+      order_status: 'ACTIVE',
+      payment_session_id: 'session_mock_cf_1001_secure',
+    });
+    const fetchOrderSpy = vi.spyOn(cfService, 'fetchOrder').mockResolvedValueOnce({
+      cf_order_id: 'cf_ord_test_1001',
+      order_id: mockOrderId,
+      order_amount: 164.0,
+      order_currency: 'INR',
+      order_status: 'ACTIVE',
+      payment_session_id: 'session_mock_cf_1001_secure',
+    });
+
+    const intentIdem = `cf-idem-${crypto.randomUUID()}`;
+    const cfIntent = await request(app.getHttpServer())
+      .post(`/v1/bookings/${shopBooking.body.booking.id}/payment-intent`)
+      .set('Authorization', `Bearer ${customerToken}`)
+      .set('Idempotency-Key', intentIdem)
+      .send({ gateway: 'cashfree' })
+      .expect(201);
+
+    expect(cfIntent.body.gateway).toBe('cashfree_sandbox');
+    expect(cfIntent.body.cashfreeEnv).toBe('SANDBOX');
+    expect(cfIntent.body.paymentSessionId).toBe('session_mock_cf_1001_secure');
+    expect(cfIntent.body.gatewayOrderRef).toBe(mockOrderId);
+    expect(cfIntent.body).not.toHaveProperty('secretKey');
+    expect(createOrderSpy).toHaveBeenCalledTimes(1);
+
+    // Idempotent replay fetches existing active Cashfree session safely without creating duplicate orders
+    const cfReplay = await request(app.getHttpServer())
+      .post(`/v1/bookings/${shopBooking.body.booking.id}/payment-intent`)
+      .set('Authorization', `Bearer ${customerToken}`)
+      .set('Idempotency-Key', intentIdem)
+      .send({ gateway: 'cashfree' })
+      .expect(201);
+    expect(cfReplay.body.idempotentReplay).toBe(true);
+    expect(cfReplay.body.paymentSessionId).toBe('session_mock_cf_1001_secure');
+    expect(fetchOrderSpy).toHaveBeenCalledTimes(1);
+
+    // Sandbox simulator MUST be blocked for Cashfree orders (no client-only bypass)
+    await request(app.getHttpServer())
+      .post(`/v1/payments/${cfIntent.body.paymentId}/sandbox-authorize`)
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ outcome: 'CAPTURED' })
+      .expect(400);
+
+    // Unpaid ACTIVE order MUST NOT confirm booking
+    const verifySpy = vi.spyOn(cfService, 'verifyOrderPaidServerSide').mockResolvedValueOnce({
+      status: 'PENDING',
+      orderStatus: 'ACTIVE',
+      reason: 'Payment is still ACTIVE at Cashfree.',
+    });
+    const pendingRes = await request(app.getHttpServer())
+      .post('/v1/payments/verify')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({
+        paymentId: cfIntent.body.paymentId,
+        gateway: 'cashfree',
+        gatewayOrderRef: cfIntent.body.gatewayOrderRef,
+      })
+      .expect(201);
+    expect(pendingRes.body.verified).toBe(false);
+    expect(pendingRes.body.bookingStatus).toBe('PAYMENT_PENDING');
+
+    // Amount mismatch MUST be rejected with 400
+    verifySpy.mockResolvedValueOnce({
+      status: 'AMOUNT_MISMATCH',
+      orderStatus: 'PAID',
+      reason: 'Amount mismatch detected.',
+    });
+    await request(app.getHttpServer())
+      .post('/v1/payments/verify')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({
+        paymentId: cfIntent.body.paymentId,
+        gateway: 'cashfree',
+        gatewayOrderRef: cfIntent.body.gatewayOrderRef,
+      })
+      .expect(400);
+
+    // Authoritative Cashfree PAID server verification -> CONFIRMED
+    verifySpy.mockResolvedValueOnce({
+      status: 'PAID',
+      cfOrderId: 'cf_ord_test_1001',
+      cfPaymentId: `cf_pay_${crypto.randomBytes(6).toString('hex')}`,
+      paidAmountMinor: 16400,
+      currency: 'INR',
+      paymentGroup: 'upi',
+    });
+    const paidRes = await request(app.getHttpServer())
+      .post('/v1/payments/verify')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({
+        paymentId: cfIntent.body.paymentId,
+        gateway: 'cashfree',
+        gatewayOrderRef: cfIntent.body.gatewayOrderRef,
+      })
+      .expect(201);
+    expect(paidRes.body.verified).toBe(true);
+    expect(paidRes.body.bookingStatus).toBe('CONFIRMED');
+    expect(paidRes.body.gatewayPaymentRef).toMatch(/^cf_pay_/);
+
+    // 2. Cashfree Webhook raw-body HMAC-SHA256 verification, replay window, and deduplication
+    const webhookSecret = (
+      process.env['CASHFREE_WEBHOOK_SECRET'] ||
+      process.env['CASHFREE_SECRET_KEY'] ||
+      'test_cf_webhook_secret'
+    ).trim();
+    const webhookBodyObj = {
+      type: 'PAYMENT_SUCCESS_WEBHOOK',
+      event_time: new Date().toISOString(),
+      data: {
+        order: { order_id: cfIntent.body.gatewayOrderRef, order_amount: 164.0, order_currency: 'INR' },
+        payment: { cf_payment_id: `wh_cf_${crypto.randomBytes(5).toString('hex')}`, payment_status: 'SUCCESS' },
+      },
+    };
+    const rawJson = JSON.stringify(webhookBodyObj);
+    const freshTs = String(Date.now());
+    const validSig = crypto
+      .createHmac('sha256', webhookSecret)
+      .update(`${freshTs}${rawJson}`, 'utf8')
+      .digest('base64');
+
+    // Forged signature rejected
+    await request(app.getHttpServer())
+      .post('/v1/webhooks/payments/cashfree')
+      .set('Content-Type', 'application/json')
+      .set('x-webhook-timestamp', freshTs)
+      .set('x-webhook-signature', 'Zm9yZ2VkX3NpZ25hdHVyZQ==')
+      .send(rawJson)
+      .expect(400);
+
+    // Stale replay timestamp (10 mins old) rejected even with valid HMAC
+    const staleTs = String(Date.now() - 600_000);
+    const staleSig = crypto
+      .createHmac('sha256', webhookSecret)
+      .update(`${staleTs}${rawJson}`, 'utf8')
+      .digest('base64');
+    await request(app.getHttpServer())
+      .post('/v1/webhooks/payments/cashfree')
+      .set('Content-Type', 'application/json')
+      .set('x-webhook-timestamp', staleTs)
+      .set('x-webhook-signature', staleSig)
+      .send(rawJson)
+      .expect(400);
+
+    // Valid Cashfree webhook processed
+    const whOk1 = await request(app.getHttpServer())
+      .post('/v1/webhooks/payments/cashfree')
+      .set('Content-Type', 'application/json')
+      .set('x-webhook-timestamp', freshTs)
+      .set('x-webhook-signature', validSig)
+      .send(rawJson)
+      .expect(201);
+    expect(whOk1.body.acknowledged).toBe(true);
+    expect(whOk1.body.deduplicated).toBe(false);
+
+    // Duplicate Cashfree webhook deduplicated
+    const whOk2 = await request(app.getHttpServer())
+      .post('/v1/webhooks/payments/cashfree')
+      .set('Content-Type', 'application/json')
+      .set('x-webhook-timestamp', freshTs)
+      .set('x-webhook-signature', validSig)
+      .send(rawJson)
+      .expect(201);
+    expect(whOk2.body.deduplicated).toBe(true);
+
+    // 3. Auto-refund via Cashfree Refund API when provider fails after Cashfree PAID verification
+    const busSearch = await request(app.getHttpServer())
+      .post('/v1/searches')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ categoryCode: 'travel_bus', origin: { name: 'Kochi' }, destination: { name: 'Kozhikode' }, passengers: 1 })
+      .expect(201);
+    const failBooking = await request(app.getHttpServer())
+      .post('/v1/bookings')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .set('Idempotency-Key', `idem-cf-fail-${crypto.randomUUID()}`)
+      .send({
+        quoteId: busSearch.body.comparableQuotes[0].id,
+        contactName: 'Arjun Menon',
+        contactPhone: '+919876543210',
+        simulateProviderOutcome: 'FAILURE_AFTER_PAYMENT',
+      })
+      .expect(201);
+
+    const failOrderId = `sutra_cf_fail_${crypto.randomBytes(4).toString('hex')}`;
+    createOrderSpy.mockResolvedValueOnce({
+      cf_order_id: 'cf_ord_fail_2002',
+      order_id: failOrderId,
+      order_amount: Number((failBooking.body.booking.amountMinor / 100).toFixed(2)),
+      order_currency: 'INR',
+      order_status: 'ACTIVE',
+      payment_session_id: 'session_mock_cf_fail_2002',
+    });
+    const failIntent = await request(app.getHttpServer())
+      .post(`/v1/bookings/${failBooking.body.booking.id}/payment-intent`)
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ gateway: 'cashfree' })
+      .expect(201);
+
+    verifySpy.mockResolvedValueOnce({
+      status: 'PAID',
+      cfOrderId: 'cf_ord_fail_2002',
+      cfPaymentId: `cf_pay_fail_${crypto.randomBytes(5).toString('hex')}`,
+      paidAmountMinor: failBooking.body.booking.amountMinor,
+      currency: 'INR',
+    });
+    const refundSpy = vi.spyOn(cfService, 'createRefund').mockResolvedValueOnce({
+      cf_payment_id: 'cf_pay_fail_ref',
+      cf_refund_id: 'cf_rfnd_auto_9001',
+      order_id: failOrderId,
+      refund_id: 'rfnd_auto_9001',
+      refund_amount: Number((failBooking.body.booking.amountMinor / 100).toFixed(2)),
+      refund_currency: 'INR',
+      refund_status: 'PENDING',
+    });
+
+    const autoRefundRes = await request(app.getHttpServer())
+      .post('/v1/payments/verify')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({
+        paymentId: failIntent.body.paymentId,
+        gateway: 'cashfree',
+        gatewayOrderRef: failOrderId,
+      })
+      .expect(201);
+    expect(autoRefundRes.body.bookingStatus).toBe('REFUND_PENDING');
+    expect(autoRefundRes.body.gatewayRefundRef).toBe('cf_rfnd_auto_9001');
+    expect(refundSpy).toHaveBeenCalledTimes(1);
+
+    createOrderSpy.mockRestore();
+    fetchOrderSpy.mockRestore();
+    verifySpy.mockRestore();
+    refundSpy.mockRestore();
   });
 });

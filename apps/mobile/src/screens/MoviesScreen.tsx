@@ -29,6 +29,10 @@ import { BRAND_LOGOS, FEATURED_MOVIES, getCompanyLogo, type MovieCatalogItem } f
 import { mobileApiRequest } from '../lib/api';
 import { useSessionStore } from '../store/session.store';
 import { BookingSuccessModal, type TicketPassPayload } from '../components/BookingSuccessModal';
+import {
+  SutraCashfreeCheckoutModal,
+  type CashfreeCheckoutOrderRequest,
+} from '../components/SutraCashfreeCheckoutModal';
 import { CoverImage } from '../components/CoverImage';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../lib/haptics';
 import { useResponsive } from '../lib/responsive';
@@ -171,6 +175,18 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
   const [snackCart, setSnackCart] = useState<Record<string, number>>({});
   const [bookingBusy, setBookingBusy] = useState(false);
   const [confirmedTicket, setConfirmedTicket] = useState<TicketPassPayload | null>(null);
+  const [pendingCheckout, setPendingCheckout] = useState<{
+    order: CashfreeCheckoutOrderRequest;
+    meta: {
+      movieTitle: string;
+      format: string;
+      cinemaName: string;
+      dateLabel: string;
+      time: string;
+      seatCodes: string[];
+      snackCount: number;
+    };
+  } | null>(null);
 
   const scrollY = useSharedValue(0);
   const scrollHandler = useAnimatedScrollHandler({
@@ -280,69 +296,78 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
   const convenienceFeeMinor = selectedSeats.length > 0 ? selectedSeats.length * 3500 : 0;
   const grandTotalMinor = seatsSubtotalMinor + snacksSubtotalMinor + convenienceFeeMinor;
 
-  async function confirmMovieSeats() {
+  function confirmMovieSeats() {
     if (!activeSlot || selectedSeats.length === 0) return;
-    setBookingBusy(true);
+    const slotSnapshot = activeSlot;
     const seatCodes = selectedSeats.map((s) => s.code);
     const snackCount = Object.values(snackCart).reduce((a, b) => a + b, 0);
-    let refCode = `MTCK-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-    let bookingMode = 'DEMO';
+    const totalPreview = grandTotalMinor;
+    const seatsSub = seatsSubtotalMinor;
+    const snacksSub = snacksSubtotalMinor;
+    const convSub = convenienceFeeMinor;
+    const dateLabel = activeDate.label;
 
-    try {
-      const demoQuote = apiQuotes.find((q) => q.supportsHostedCheckout);
-      if (user && demoQuote) {
-        const booking = await mobileApiRequest<{ booking: { id: string; clientReference: string } }>('/bookings', {
-          method: 'POST',
-          idempotencyKey: `mov-${demoQuote.id.slice(0, 8)}-${Date.now()}`,
-          body: {
-            quoteId: demoQuote.id,
-            contactName: user.displayName,
-            contactPhone: user.phoneE164,
-            selectedSeats: seatCodes,
-          },
-        });
-        const intent = await mobileApiRequest<{ paymentId: string }>(`/bookings/${booking.booking.id}/payment-intent`, {
-          method: 'POST',
-        });
-        const auth = await mobileApiRequest<Record<string, unknown>>(`/payments/${intent.paymentId}/sandbox-authorize`, {
-          method: 'POST',
-          body: { outcome: 'CAPTURED' },
-        });
-        const verified = await mobileApiRequest<{ pnrOrVoucherCode?: string }>('/payments/verify', {
-          method: 'POST',
-          body: auth,
-        });
-        refCode = verified.pnrOrVoucherCode || booking.booking.clientReference;
-        bookingMode = demoQuote.mode;
-      }
-    } catch {
-      // Keep local M-Ticket preview if server is unreachable
-    } finally {
-      setBookingBusy(false);
-    }
-
-    const ticket: TicketPassPayload = {
-      kind: 'MOVIE',
-      mode: bookingMode,
-      headline: 'M-Ticket Confirmed!',
-      subheadline: `${activeSlot.movie.title} • ${activeSlot.format}`,
-      referenceCode: refCode,
-      primaryBadge: activeSlot.format,
-      amountMinor: grandTotalMinor,
-      currency: 'INR',
-      fields: [
-        { label: 'Cinema', value: activeSlot.cinemaName },
-        { label: 'Showtime', value: `${activeDate.label}, ${activeSlot.time}` },
-        { label: 'Seats', value: `${seatCodes.join(', ')} (${seatCodes.length})` },
-        { label: 'F&B Combo', value: snackCount > 0 ? `${snackCount} pre-ordered` : 'None added' },
-      ],
-      footerNote: 'Scan QR at cinema entry lane. Preview M-Ticket.',
-    };
-
+    setBookingBusy(false);
     setActiveSlot(null);
     setSelectedSeats([]);
     setSnackCart({});
-    setConfirmedTicket(ticket);
+
+    setPendingCheckout({
+      meta: {
+        movieTitle: slotSnapshot.movie.title,
+        format: slotSnapshot.format,
+        cinemaName: slotSnapshot.cinemaName,
+        dateLabel,
+        time: slotSnapshot.time,
+        seatCodes,
+        snackCount,
+      },
+      order: {
+        title: `${slotSnapshot.movie.title} (${slotSnapshot.format})`,
+        subtitle: `${slotSnapshot.cinemaName} • ${dateLabel}, ${slotSnapshot.time} • Seats ${seatCodes.join(', ')}`,
+        providerName: slotSnapshot.cinemaName,
+        accentColor: '#DB2777',
+        previewAmountMinor: totalPreview,
+        currency: 'INR',
+        fareLines: [
+          { label: `${seatCodes.length} Ticket${seatCodes.length > 1 ? 's' : ''}`, amountMinor: seatsSub },
+          ...(snacksSub > 0 ? [{ label: `Cinema F&B (${snackCount})`, amountMinor: snacksSub }] : []),
+          { label: 'Convenience fee incl. GST', amountMinor: convSub },
+        ],
+        createServerBooking: async () => {
+          const currentUser = useSessionStore.getState().user;
+          if (!currentUser) throw new Error('Sign in required to confirm your M-Ticket.');
+          let checkoutQuote = apiQuotes.find((q) => q.supportsHostedCheckout);
+          if (!checkoutQuote) {
+            const res = await mobileApiRequest<{ comparableQuotes: QuoteItemView[] }>('/searches', {
+              method: 'POST',
+              body: { categoryCode: 'entertainment', query: slotSnapshot.movie.title },
+            });
+            checkoutQuote = res.comparableQuotes?.find((q) => q.supportsHostedCheckout);
+          }
+          if (!checkoutQuote) throw new Error('Showtime checkout quote unavailable.');
+
+          const booking = await mobileApiRequest<{
+            booking: { id: string; clientReference: string; amountMinor: number; currency?: string };
+          }>('/bookings', {
+            method: 'POST',
+            idempotencyKey: `mov-${checkoutQuote.id.slice(0, 8)}-${Date.now()}`,
+            body: {
+              quoteId: checkoutQuote.id,
+              contactName: currentUser.displayName,
+              contactPhone: currentUser.phoneE164,
+              selectedSeats: seatCodes,
+            },
+          });
+          return {
+            bookingId: booking.booking.id,
+            clientReference: booking.booking.clientReference,
+            amountMinor: booking.booking.amountMinor,
+            currency: booking.booking.currency || 'INR',
+          };
+        },
+      },
+    });
   }
 
   return (
@@ -981,6 +1006,34 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
           </View>
         </View>
       </Modal>
+
+      <SutraCashfreeCheckoutModal
+        visible={Boolean(pendingCheckout)}
+        order={pendingCheckout?.order ?? null}
+        onClose={() => setPendingCheckout(null)}
+        onSuccess={(verified) => {
+          const meta = pendingCheckout?.meta;
+          setPendingCheckout(null);
+          if (!meta) return;
+          setConfirmedTicket({
+            kind: 'MOVIE',
+            mode: 'SANDBOX',
+            headline: 'M-Ticket Confirmed!',
+            subheadline: `${meta.movieTitle} • ${meta.format}`,
+            referenceCode: verified.pnrOrVoucherCode || verified.clientReference,
+            primaryBadge: meta.format,
+            amountMinor: verified.amountMinor,
+            currency: verified.currency,
+            fields: [
+              { label: 'Cinema', value: meta.cinemaName },
+              { label: 'Showtime', value: `${meta.dateLabel}, ${meta.time}` },
+              { label: 'Seats', value: `${meta.seatCodes.join(', ')} (${meta.seatCodes.length})` },
+              { label: 'Payment Ref', value: verified.gatewayPaymentRef || verified.gatewayOrderRef },
+            ],
+            footerNote: 'Verified via Cashfree PG • Scan QR at cinema entry lane.',
+          });
+        }}
+      />
 
       <BookingSuccessModal
         visible={Boolean(confirmedTicket)}

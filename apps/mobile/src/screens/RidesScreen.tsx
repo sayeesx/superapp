@@ -20,6 +20,10 @@ import { mobileApiRequest } from '../lib/api';
 import { BRAND_LOGOS, CATEGORY_3D_ICONS, getCompanyLogo } from '../lib/media';
 import { useSessionStore } from '../store/session.store';
 import { BookingSuccessModal, type TicketPassPayload } from '../components/BookingSuccessModal';
+import {
+  SutraCashfreeCheckoutModal,
+  type CashfreeCheckoutOrderRequest,
+} from '../components/SutraCashfreeCheckoutModal';
 import { UberRideMap, type MapCoordinate } from '../components/UberRideMap';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../lib/haptics';
 import { useResponsive } from '../lib/responsive';
@@ -78,6 +82,10 @@ export function RidesScreen() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmedPass, setConfirmedPass] = useState<TicketPassPayload | null>(null);
+  const [pendingCheckout, setPendingCheckout] = useState<{
+    order: CashfreeCheckoutOrderRequest;
+    quote: QuoteItemView;
+  } | null>(null);
 
   const activeDest = RIDE_DESTINATIONS[destIdx] || RIDE_DESTINATIONS[0]!;
   const routeInfo =
@@ -119,63 +127,47 @@ export function RidesScreen() {
 
   const selectedQuote = quotes.find((q) => q.id === selectedId) || quotes[0] || null;
 
-  async function bookSelected() {
+  function bookSelected() {
     if (!selectedQuote) return;
-    if (!user) {
-      setStatusMsg('Sign in on the Account tab first to confirm your booking.');
-      return;
-    }
     triggerImpactHaptic('medium');
-    setBusy(true);
     setStatusMsg(null);
-    try {
-      const booking = await mobileApiRequest<{ booking: { id: string; clientReference: string } }>(
-        '/bookings',
-        {
-          method: 'POST',
-          idempotencyKey: `mob-${selectedQuote.id.slice(0, 8)}-${Date.now()}`,
-          body: {
-            quoteId: selectedQuote.id,
-            contactName: user.displayName,
-            contactPhone: user.phoneE164,
-          },
+    const quote = selectedQuote;
+    setPendingCheckout({
+      quote,
+      order: {
+        title: quote.title,
+        subtitle: `${routeInfo.origin} → ${routeInfo.destination} • ${routeInfo.eta}`,
+        providerName: quote.providerName,
+        accentColor: '#0F172A',
+        previewAmountMinor: quote.amountMinor,
+        currency: quote.currency,
+        fareLines: quote.fareBreakdown?.map((f) => ({
+          label: f.label,
+          amountMinor: f.amountMinor,
+        })),
+        createServerBooking: async () => {
+          const currentUser = useSessionStore.getState().user;
+          if (!currentUser) throw new Error('Sign in required to confirm your ride.');
+          const booking = await mobileApiRequest<{
+            booking: { id: string; clientReference: string; amountMinor: number; currency?: string };
+          }>('/bookings', {
+            method: 'POST',
+            idempotencyKey: `mob-${quote.id.slice(0, 8)}-${Date.now()}`,
+            body: {
+              quoteId: quote.id,
+              contactName: currentUser.displayName,
+              contactPhone: currentUser.phoneE164,
+            },
+          });
+          return {
+            bookingId: booking.booking.id,
+            clientReference: booking.booking.clientReference,
+            amountMinor: booking.booking.amountMinor,
+            currency: booking.booking.currency || quote.currency,
+          };
         },
-      );
-      const intent = await mobileApiRequest<{ paymentId: string }>(
-        `/bookings/${booking.booking.id}/payment-intent`,
-        { method: 'POST' },
-      );
-      const auth = await mobileApiRequest<Record<string, unknown>>(
-        `/payments/${intent.paymentId}/sandbox-authorize`,
-        { method: 'POST', body: { outcome: 'CAPTURED' } },
-      );
-      const verified = await mobileApiRequest<{ bookingStatus: string; pnrOrVoucherCode?: string }>(
-        '/payments/verify',
-        { method: 'POST', body: auth },
-      );
-
-      setConfirmedPass({
-        kind: modeTab === 'travel_bus' ? 'BUS' : 'RIDE',
-        mode: selectedQuote.mode,
-        headline: modeTab === 'travel_bus' ? 'Intercity Bus Confirmed!' : 'Driver Assigned!',
-        subheadline: selectedQuote.title,
-        referenceCode: verified.pnrOrVoucherCode || booking.booking.clientReference,
-        primaryBadge: modeTab === 'mobility' ? 'START PIN: 4829' : 'E-TICKET',
-        amountMinor: selectedQuote.amountMinor,
-        currency: selectedQuote.currency,
-        fields: [
-          { label: 'Pickup', value: routeInfo.origin },
-          { label: 'Drop-off', value: routeInfo.destination },
-          { label: 'Provider', value: selectedQuote.providerName },
-          { label: 'ETA / Trip', value: routeInfo.eta },
-        ],
-        footerNote: `${selectedQuote.mode} verified booking • Share PIN 4829 with driver on pickup.`,
-      });
-    } catch (e) {
-      setStatusMsg(e instanceof Error ? e.message : 'Booking failed');
-    } finally {
-      setBusy(false);
-    }
+      },
+    });
   }
 
   return (
@@ -437,6 +429,34 @@ export function RidesScreen() {
           </View>
         </View>
       </View>
+
+      <SutraCashfreeCheckoutModal
+        visible={Boolean(pendingCheckout)}
+        order={pendingCheckout?.order ?? null}
+        onClose={() => setPendingCheckout(null)}
+        onSuccess={(verified) => {
+          const quote = pendingCheckout?.quote;
+          setPendingCheckout(null);
+          if (!quote) return;
+          setConfirmedPass({
+            kind: modeTab === 'travel_bus' ? 'BUS' : 'RIDE',
+            mode: quote.mode,
+            headline: modeTab === 'travel_bus' ? 'Intercity Bus Confirmed!' : 'Driver Assigned!',
+            subheadline: quote.title,
+            referenceCode: verified.pnrOrVoucherCode || verified.clientReference,
+            primaryBadge: modeTab === 'mobility' ? 'START PIN: 4829' : 'E-TICKET',
+            amountMinor: verified.amountMinor,
+            currency: verified.currency,
+            fields: [
+              { label: 'Pickup', value: routeInfo.origin },
+              { label: 'Drop-off', value: routeInfo.destination },
+              { label: 'Provider', value: quote.providerName },
+              { label: 'Payment Ref', value: verified.gatewayPaymentRef || verified.gatewayOrderRef },
+            ],
+            footerNote: `Verified via Cashfree PG • Share PIN 4829 with driver on pickup.`,
+          });
+        }}
+      />
 
       <BookingSuccessModal
         visible={Boolean(confirmedPass)}

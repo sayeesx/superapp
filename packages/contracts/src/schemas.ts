@@ -147,13 +147,42 @@ export const CancelBookingSchema = z.object({
 });
 export type CancelBookingDto = z.infer<typeof CancelBookingSchema>;
 
-export const VerifyPaymentSchema = z.object({
-  paymentId: z.string().uuid(),
-  gatewayOrderRef: z.string().min(4),
-  gatewayPaymentRef: z.string().min(4),
-  gatewaySignature: z.string().min(16),
-  simulateGatewayStatus: z.enum(['CAPTURED', 'FAILED']).optional(),
+export const PaymentGatewayChoiceSchema = z.enum(['cashfree', 'razorpay']);
+export type PaymentGatewayChoice = z.infer<typeof PaymentGatewayChoiceSchema>;
+
+export const CreatePaymentIntentSchema = z.object({
+  gateway: PaymentGatewayChoiceSchema.optional(),
 });
+export type CreatePaymentIntentDto = z.infer<typeof CreatePaymentIntentSchema>;
+
+export const VerifyPaymentSchema = z
+  .object({
+    paymentId: z.string().uuid(),
+    gatewayOrderRef: z.string().min(4),
+    gateway: PaymentGatewayChoiceSchema.optional(),
+    gatewayPaymentRef: z.string().min(4).optional(),
+    gatewaySignature: z.string().min(16).optional(),
+    simulateGatewayStatus: z.enum(['CAPTURED', 'FAILED']).optional(),
+  })
+  .superRefine((val, ctx) => {
+    // Legacy Razorpay-compatible verification requires both paymentRef and HMAC signature
+    if (val.gateway === 'razorpay') {
+      if (!val.gatewayPaymentRef) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['gatewayPaymentRef'],
+          message: 'gatewayPaymentRef is required for Razorpay verification.',
+        });
+      }
+      if (!val.gatewaySignature) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['gatewaySignature'],
+          message: 'gatewaySignature is required for Razorpay verification.',
+        });
+      }
+    }
+  });
 export type VerifyPaymentDto = z.infer<typeof VerifyPaymentSchema>;
 
 export const CreateSupportCaseSchema = z.object({

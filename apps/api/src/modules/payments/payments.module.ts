@@ -16,10 +16,12 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import type { BookingStatus } from '@prisma/client';
 import {
   assertValidBookingTransition,
+  CreatePaymentIntentSchema,
   VerifyPaymentSchema,
+  type CreatePaymentIntentDto,
+  type PaymentGatewayChoice,
   type VerifyPaymentDto,
 } from '@sutra/contracts';
 import crypto from 'crypto';
@@ -32,6 +34,7 @@ import {
 import { ZodValidationPipe } from '../../common/http.util';
 import { PrismaService } from '../../prisma/prisma.module';
 import { ProviderRegistryService } from '../providers/provider-registry.module';
+import { CashfreeGatewayService } from './cashfree.service';
 
 function getRazorpaySecret(): string {
   return process.env['RAZORPAY_KEY_SECRET'] || 'sutra_sandbox_razorpay_secret_key_for_hmac_verification';
@@ -41,17 +44,33 @@ function getRazorpayKeyId(): string {
   return process.env['RAZORPAY_KEY_ID'] || 'rzp_test_sutra_sandbox_key';
 }
 
+function getDefaultGatewayPreference(): PaymentGatewayChoice {
+  const raw = (process.env['PAYMENT_GATEWAY'] || 'cashfree').trim().toLowerCase();
+  return raw === 'razorpay' ? 'razorpay' : 'cashfree';
+}
+
 @Injectable()
 export class PaymentsService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(ProviderRegistryService) private readonly registry: ProviderRegistryService,
+    @Inject(CashfreeGatewayService) private readonly cashfree: CashfreeGatewayService,
   ) {}
+
+  private resolveGateway(requested?: PaymentGatewayChoice): PaymentGatewayChoice {
+    if (requested) return requested;
+    const preferred = getDefaultGatewayPreference();
+    if (preferred === 'cashfree' && this.cashfree.isConfigured()) {
+      return 'cashfree';
+    }
+    return 'razorpay';
+  }
 
   async createPaymentIntent(
     bookingId: string,
     user: AuthenticatedUser,
     idempotencyKey?: string,
+    preferredGateway?: PaymentGatewayChoice,
   ) {
     const booking = await this.prisma.booking.findUnique({
       where: { id: bookingId },
@@ -71,20 +90,101 @@ export class PaymentsService {
       });
     }
 
-    const key = idempotencyKey?.trim() || `pay-${booking.id}-${booking.amountMinor}`;
-    const existing = await this.prisma.payment.findUnique({ where: { idempotencyKey: key } });
-    if (existing) {
+    const chosenGateway = this.resolveGateway(preferredGateway);
+    const explicitKey = idempotencyKey?.trim();
+    const baseKey = explicitKey || `pay-${chosenGateway}-${booking.id}-${booking.amountMinor}`;
+
+    const existing = await this.prisma.payment.findUnique({ where: { idempotencyKey: baseKey } });
+    if (existing && existing.status !== 'FAILED') {
+      if (existing.gateway.startsWith('cashfree')) {
+        const cfOrder = await this.cashfree.fetchOrder(existing.gatewayOrderRef);
+        if (cfOrder.order_status === 'ACTIVE' && cfOrder.payment_session_id) {
+          return {
+            idempotentReplay: true,
+            paymentId: existing.id,
+            bookingId: existing.bookingId,
+            gateway: existing.gateway,
+            gatewayMode: this.cashfree.getEnvironment(),
+            cashfreeEnv: this.cashfree.getEnvironment(),
+            paymentSessionId: cfOrder.payment_session_id,
+            cfOrderId: cfOrder.cf_order_id,
+            gatewayOrderRef: existing.gatewayOrderRef,
+            amountMinor: existing.amountMinor,
+            currency: existing.currency.trim(),
+            status: existing.status,
+          };
+        }
+      } else {
+        return {
+          idempotentReplay: true,
+          paymentId: existing.id,
+          bookingId: existing.bookingId,
+          gateway: existing.gateway,
+          gatewayMode: process.env['RAZORPAY_MODE'] || 'SANDBOX',
+          razorpayKeyId: getRazorpayKeyId(),
+          gatewayOrderRef: existing.gatewayOrderRef,
+          amountMinor: existing.amountMinor,
+          currency: existing.currency.trim(),
+          status: existing.status,
+        };
+      }
+    }
+
+    // If a prior payment attempt failed or expired, derive a fresh retry key
+    const finalKey = existing ? `${baseKey}-r-${crypto.randomBytes(3).toString('hex')}` : baseKey;
+
+    if (chosenGateway === 'cashfree') {
+      const decrypted = decryptSensitivePayload<Record<string, unknown>>(
+        booking.bookingPayloadEncrypted,
+      );
+      const cfEnv = this.cashfree.getEnvironment();
+      const orderId = `sutra_${booking.id.replace(/-/g, '').slice(0, 12)}_${crypto.randomBytes(3).toString('hex')}`;
+
+      const cfOrder = await this.cashfree.createOrder({
+        orderId,
+        amountMinor: booking.amountMinor,
+        currency: booking.currency.trim(),
+        customerId: user.sub,
+        customerName: String(decrypted['contactName'] ?? user.displayName ?? 'Sutra Customer'),
+        customerPhone: String(decrypted['contactPhone'] ?? user.phoneE164 ?? '+919876543210'),
+        customerEmail:
+          typeof decrypted['contactEmail'] === 'string' && decrypted['contactEmail'].includes('@')
+            ? decrypted['contactEmail']
+            : undefined,
+        orderNote: `${booking.quote.title}`.slice(0, 160),
+        idempotencyKey: finalKey,
+      });
+
+      const gatewayLabel = cfEnv === 'PRODUCTION' ? 'cashfree_live' : 'cashfree_sandbox';
+      const payment = await this.prisma.payment.create({
+        data: {
+          bookingId: booking.id,
+          gateway: gatewayLabel,
+          gatewayOrderRef: cfOrder.order_id,
+          amountMinor: booking.amountMinor,
+          currency: booking.currency.trim(),
+          status: 'CREATED',
+          idempotencyKey: finalKey,
+        },
+      });
+
       return {
-        idempotentReplay: true,
-        paymentId: existing.id,
-        bookingId: existing.bookingId,
-        gateway: existing.gateway,
-        gatewayMode: process.env['RAZORPAY_MODE'] || 'SANDBOX',
-        razorpayKeyId: getRazorpayKeyId(),
-        gatewayOrderRef: existing.gatewayOrderRef,
-        amountMinor: existing.amountMinor,
-        currency: existing.currency.trim(),
-        status: existing.status,
+        idempotentReplay: false,
+        paymentId: payment.id,
+        bookingId: payment.bookingId,
+        gateway: payment.gateway,
+        gatewayMode: cfEnv,
+        cashfreeEnv: cfEnv,
+        paymentSessionId: cfOrder.payment_session_id,
+        cfOrderId: cfOrder.cf_order_id,
+        gatewayOrderRef: payment.gatewayOrderRef,
+        amountMinor: payment.amountMinor,
+        currency: payment.currency.trim(),
+        status: payment.status,
+        notice:
+          cfEnv === 'SANDBOX'
+            ? 'Cashfree Payment Gateway Sandbox active. Use Cashfree test UPI/cards/netbanking; no real money is charged.'
+            : 'Secured by Cashfree Payment Gateway.',
       };
     }
 
@@ -97,7 +197,7 @@ export class PaymentsService {
         amountMinor: booking.amountMinor,
         currency: booking.currency.trim(),
         status: 'CREATED',
-        idempotencyKey: key,
+        idempotencyKey: finalKey,
       },
     });
 
@@ -118,9 +218,8 @@ export class PaymentsService {
   }
 
   /**
-   * Sandbox-only gateway callback simulator.
-   * Disabled in PRODUCTION. Lets the web/mobile test checkout modal produce a real HMAC-SHA256
-   * gateway signature without ever exposing RAZORPAY_KEY_SECRET to client bundles.
+   * Sandbox-only gateway callback simulator (for legacy Razorpay sandbox web/tests).
+   * Disabled in PRODUCTION. Never used for real Cashfree orders.
    */
   async simulateSandboxGatewayCallback(
     paymentId: string,
@@ -141,6 +240,13 @@ export class PaymentsService {
     if (payment.booking.userId !== user.sub && user.role === 'CUSTOMER') {
       throw new ForbiddenException({ code: 'PAYMENT_FORBIDDEN', message: 'Access denied' });
     }
+    if (payment.gateway.startsWith('cashfree')) {
+      throw new BadRequestException({
+        code: 'CASHFREE_REQUIRES_SERVER_VERIFICATION',
+        message: 'Cashfree orders must be authorized via Cashfree SDK and verified server-to-server.',
+        retryable: false,
+      });
+    }
 
     const gatewayPaymentRef = `pay_sbx_${crypto.randomBytes(8).toString('hex')}`;
     const gatewaySignature = computeHmacSha256(
@@ -150,6 +256,7 @@ export class PaymentsService {
 
     return {
       paymentId: payment.id,
+      gateway: 'razorpay' as const,
       gatewayOrderRef: payment.gatewayOrderRef,
       gatewayPaymentRef,
       gatewaySignature,
@@ -158,8 +265,11 @@ export class PaymentsService {
   }
 
   /**
-   * Server-side payment signature verification + provider booking confirmation orchestration.
-   * NEVER marks a booking CONFIRMED based solely on payment success.
+   * Server-side payment verification + provider booking confirmation orchestration.
+   * - For Cashfree: queries Cashfree server-to-server (GET /pg/orders/{order_id} + /payments).
+   * - For Razorpay sandbox: verifies HMAC-SHA256 signature server-side.
+   * NEVER marks a payment successful from a client redirect/callback alone, and NEVER
+   * marks a booking CONFIRMED until provider confirmation succeeds.
    */
   async verifyPaymentAndConfirmBooking(
     dto: VerifyPaymentDto,
@@ -192,6 +302,7 @@ export class PaymentsService {
         clientReference: payment.booking.clientReference,
         providerBookingRef: payment.booking.providerBookingRef,
         pnrOrVoucherCode: payment.booking.pnrOrVoucherCode,
+        gatewayPaymentRef: payment.gatewayPaymentRef,
       };
     }
 
@@ -203,53 +314,87 @@ export class PaymentsService {
       });
     }
 
-    // Handle simulated gateway decline
-    if (dto.simulateGatewayStatus === 'FAILED') {
-      await this.prisma.$transaction(async (tx) => {
-        await tx.payment.update({
-          where: { id: payment.id },
-          data: { status: 'FAILED', gatewayPaymentRef: dto.gatewayPaymentRef },
-        });
-        assertValidBookingTransition(payment.booking.status, 'PAYMENT_FAILED');
-        await tx.booking.update({
-          where: { id: payment.booking.id },
-          data: { status: 'PAYMENT_FAILED' },
-        });
-        await tx.bookingEvent.create({
-          data: {
-            bookingId: payment.booking.id,
-            eventType: 'PAYMENT_FAILED_AT_GATEWAY',
-            fromStatus: payment.booking.status,
-            toStatus: 'PAYMENT_FAILED',
-            actorType: 'PAYMENT_GATEWAY',
-            source: payment.gateway,
-            correlationId,
-            metadataRedactedJson: { paymentId: payment.id },
-          },
-        });
-      });
+    const isCashfree = payment.gateway.startsWith('cashfree');
+    let verifiedGatewayPaymentRef = dto.gatewayPaymentRef || '';
 
-      return {
-        verified: false,
-        paymentStatus: 'FAILED',
-        bookingStatus: 'PAYMENT_FAILED',
-        bookingId: payment.booking.id,
-        message: 'Payment was declined by the gateway. You can safely retry payment.',
-      };
-    }
+    if (isCashfree) {
+      // Authoritative server-to-server verification against Cashfree PG API
+      const cfVerify = await this.cashfree.verifyOrderPaidServerSide(
+        payment.gatewayOrderRef,
+        payment.amountMinor,
+        payment.currency,
+      );
 
-    // 1. Verify HMAC-SHA256 payment signature server-side
-    const isValidSig = verifyHmacSha256(
-      `${dto.gatewayOrderRef}|${dto.gatewayPaymentRef}`,
-      dto.gatewaySignature,
-      getRazorpaySecret(),
-    );
-    if (!isValidSig) {
-      throw new BadRequestException({
-        code: 'INVALID_PAYMENT_SIGNATURE',
-        message: 'Payment signature verification failed. Booking will not be confirmed.',
-        retryable: false,
-      });
+      if (cfVerify.status === 'AMOUNT_MISMATCH') {
+        throw new BadRequestException({
+          code: 'PAYMENT_AMOUNT_MISMATCH',
+          message: cfVerify.reason,
+          retryable: false,
+        });
+      }
+
+      if (cfVerify.status === 'FAILED') {
+        await this.markPaymentFailed(payment, cfVerify.cfPaymentId, correlationId, cfVerify.reason);
+        return {
+          verified: false,
+          paymentStatus: 'FAILED',
+          bookingStatus: 'PAYMENT_FAILED',
+          bookingId: payment.booking.id,
+          message: cfVerify.reason,
+        };
+      }
+
+      if (cfVerify.status === 'PENDING') {
+        return {
+          verified: false,
+          paymentStatus: 'PENDING',
+          bookingStatus: payment.booking.status,
+          bookingId: payment.booking.id,
+          message: cfVerify.reason,
+        };
+      }
+
+      verifiedGatewayPaymentRef = cfVerify.cfPaymentId;
+    } else {
+      // Handle simulated Razorpay sandbox gateway decline
+      if (dto.simulateGatewayStatus === 'FAILED') {
+        await this.markPaymentFailed(
+          payment,
+          dto.gatewayPaymentRef,
+          correlationId,
+          'Payment was declined by the gateway.',
+        );
+        return {
+          verified: false,
+          paymentStatus: 'FAILED',
+          bookingStatus: 'PAYMENT_FAILED',
+          bookingId: payment.booking.id,
+          message: 'Payment was declined by the gateway. You can safely retry payment.',
+        };
+      }
+
+      if (!dto.gatewayPaymentRef || !dto.gatewaySignature) {
+        throw new BadRequestException({
+          code: 'INVALID_PAYMENT_SIGNATURE',
+          message: 'Gateway payment reference and signature are required.',
+          retryable: false,
+        });
+      }
+
+      // 1. Verify HMAC-SHA256 payment signature server-side
+      const isValidSig = verifyHmacSha256(
+        `${dto.gatewayOrderRef}|${dto.gatewayPaymentRef}`,
+        dto.gatewaySignature,
+        getRazorpaySecret(),
+      );
+      if (!isValidSig) {
+        throw new BadRequestException({
+          code: 'INVALID_PAYMENT_SIGNATURE',
+          message: 'Payment signature verification failed. Booking will not be confirmed.',
+          retryable: false,
+        });
+      }
+      verifiedGatewayPaymentRef = dto.gatewayPaymentRef;
     }
 
     // 2. Capture payment and move booking PAYMENT_PENDING -> PROVIDER_PENDING (NEVER directly CONFIRMED)
@@ -264,7 +409,7 @@ export class PaymentsService {
         where: { id: payment.id },
         data: {
           status: 'CAPTURED',
-          gatewayPaymentRef: dto.gatewayPaymentRef,
+          gatewayPaymentRef: verifiedGatewayPaymentRef,
           verifiedAt: new Date(),
         },
       });
@@ -311,7 +456,8 @@ export class PaymentsService {
       contactPhone: String(decrypted['contactPhone'] ?? ''),
       contactEmail: decrypted['contactEmail'] ? String(decrypted['contactEmail']) : undefined,
       payload: decrypted,
-      simulateOutcome: (decrypted['simulateProviderOutcome'] as 'SUCCESS' | 'TIMEOUT' | 'FAILURE_AFTER_PAYMENT') || 'SUCCESS',
+      simulateOutcome:
+        (decrypted['simulateProviderOutcome'] as 'SUCCESS' | 'TIMEOUT' | 'FAILURE_AFTER_PAYMENT') || 'SUCCESS',
     });
 
     if (!providerResult.supported) {
@@ -377,6 +523,7 @@ export class PaymentsService {
         clientReference: confirmed.clientReference,
         providerBookingRef: confirmed.providerBookingRef,
         pnrOrVoucherCode: confirmed.pnrOrVoucherCode,
+        gatewayPaymentRef: verifiedGatewayPaymentRef,
         ticketDetails: confirmed.ticketDetailsJson,
       };
     }
@@ -428,11 +575,28 @@ export class PaymentsService {
         bookingStatus: 'PENDING_RECONCILIATION',
         bookingId: payment.booking.id,
         clientReference: payment.booking.clientReference,
+        gatewayPaymentRef: verifiedGatewayPaymentRef,
         message: providerResult.errorMessage,
       };
     }
 
     // 4c. Payment succeeded but provider failed -> PROVIDER_FAILED -> REFUND_PENDING + auto Refund
+    let cfRefundRef: string | undefined;
+    if (isCashfree && this.cashfree.isConfigured()) {
+      try {
+        const cfRefund = await this.cashfree.createRefund({
+          orderId: payment.gatewayOrderRef,
+          refundId: `rfnd_${payment.id.replace(/-/g, '').slice(0, 16)}`,
+          amountMinor: payment.amountMinor,
+          refundNote: 'Automatic full refund after provider confirmation failure',
+          idempotencyKey: `auto-refund-${payment.id}`,
+        });
+        cfRefundRef = cfRefund.cf_refund_id;
+      } catch {
+        // Outbox worker will retry refund settlement safely if Cashfree refund API is transiently unavailable
+      }
+    }
+
     const autoRefund = await this.prisma.$transaction(async (tx) => {
       assertValidBookingTransition('PROVIDER_PENDING', 'PROVIDER_FAILED');
       assertValidBookingTransition('PROVIDER_FAILED', 'REFUND_PENDING');
@@ -457,6 +621,7 @@ export class PaymentsService {
         data: {
           paymentId: payment.id,
           bookingId: payment.booking.id,
+          providerRefundRef: cfRefundRef,
           amountMinor: payment.amountMinor,
           currency: payment.currency.trim(),
           status: 'PROCESSING',
@@ -483,7 +648,11 @@ export class PaymentsService {
           actorType: 'SYSTEM',
           source: 'PAYMENT_ENGINE',
           correlationId,
-          metadataRedactedJson: { refundId: refund.id, amountMinor: refund.amountMinor },
+          metadataRedactedJson: {
+            refundId: refund.id,
+            providerRefundRef: cfRefundRef,
+            amountMinor: refund.amountMinor,
+          },
         },
       });
 
@@ -518,8 +687,49 @@ export class PaymentsService {
       bookingId: payment.booking.id,
       clientReference: payment.booking.clientReference,
       refundId: autoRefund.id,
+      gatewayRefundRef: cfRefundRef,
       message: providerResult.errorMessage || 'Provider failed after payment; full automatic refund initiated.',
     };
+  }
+
+  private async markPaymentFailed(
+    payment: {
+      id: string;
+      gateway: string;
+      booking: { id: string; status: 'PAYMENT_PENDING' | 'PAYMENT_FAILED' | string };
+    },
+    gatewayPaymentRef: string | undefined,
+    correlationId: string,
+    reason: string,
+  ) {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.payment.update({
+        where: { id: payment.id },
+        data: {
+          status: 'FAILED',
+          ...(gatewayPaymentRef ? { gatewayPaymentRef } : {}),
+        },
+      });
+      if (payment.booking.status === 'PAYMENT_PENDING') {
+        assertValidBookingTransition('PAYMENT_PENDING', 'PAYMENT_FAILED');
+        await tx.booking.update({
+          where: { id: payment.booking.id },
+          data: { status: 'PAYMENT_FAILED' },
+        });
+      }
+      await tx.bookingEvent.create({
+        data: {
+          bookingId: payment.booking.id,
+          eventType: 'PAYMENT_FAILED_AT_GATEWAY',
+          fromStatus: payment.booking.status === 'PAYMENT_FAILED' ? 'PAYMENT_FAILED' : 'PAYMENT_PENDING',
+          toStatus: 'PAYMENT_FAILED',
+          actorType: 'PAYMENT_GATEWAY',
+          source: payment.gateway,
+          correlationId,
+          metadataRedactedJson: { paymentId: payment.id, reason },
+        },
+      });
+    });
   }
 
   async getPayment(paymentId: string, user: AuthenticatedUser) {
@@ -559,8 +769,18 @@ export class PaymentsController {
     @Req() req: RequestWithContext,
     @Param('bookingId') bookingId: string,
     @Headers('idempotency-key') idempotencyKey?: string,
+    @Body() rawBody?: unknown,
   ) {
-    return this.paymentsService.createPaymentIntent(bookingId, req.user!, idempotencyKey);
+    const parsedBody: CreatePaymentIntentDto =
+      rawBody && typeof rawBody === 'object' && Object.keys(rawBody).length > 0
+        ? CreatePaymentIntentSchema.parse(rawBody)
+        : {};
+    return this.paymentsService.createPaymentIntent(
+      bookingId,
+      req.user!,
+      idempotencyKey,
+      parsedBody.gateway,
+    );
   }
 
   @Post('payments/:paymentId/sandbox-authorize')
@@ -596,7 +816,7 @@ export class PaymentsController {
 
 @Module({
   controllers: [PaymentsController],
-  providers: [PaymentsService],
-  exports: [PaymentsService],
+  providers: [CashfreeGatewayService, PaymentsService],
+  exports: [CashfreeGatewayService, PaymentsService],
 })
 export class PaymentsModule {}

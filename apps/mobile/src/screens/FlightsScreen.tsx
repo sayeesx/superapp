@@ -31,6 +31,10 @@ import { mobileApiRequest } from '../lib/api';
 import { AIRPORT_LOGOS, CATEGORY_3D_ICONS, getAirlineTailAsset } from '../lib/media';
 import { useSessionStore } from '../store/session.store';
 import { BookingSuccessModal, type TicketPassPayload } from '../components/BookingSuccessModal';
+import {
+  SutraCashfreeCheckoutModal,
+  type CashfreeCheckoutOrderRequest,
+} from '../components/SutraCashfreeCheckoutModal';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../lib/haptics';
 import { useResponsive } from '../lib/responsive';
 
@@ -148,6 +152,18 @@ export function FlightsScreen() {
   const [pickedSeat, setPickedSeat] = useState('14A');
   const [bookingBusy, setBookingBusy] = useState(false);
   const [confirmedPass, setConfirmedPass] = useState<TicketPassPayload | null>(null);
+  const [pendingCheckout, setPendingCheckout] = useState<{
+    order: CashfreeCheckoutOrderRequest;
+    meta: {
+      quote: QuoteItemView;
+      tierName: string;
+      hasTierPreviewAddon: boolean;
+      dep: string;
+      arr: string;
+      flightNo: string;
+      seat: string;
+    };
+  } | null>(null);
 
   const swapRot = useSharedValue(0);
   const scrollY = useSharedValue(0);
@@ -329,100 +345,59 @@ export function FlightsScreen() {
     const tierId = selectedTierByQuote[quote.id] || 'SAVER';
     const tierObj = FARE_TIERS.find((t) => t.id === tierId) || FARE_TIERS[0]!;
     const hasTierPreviewAddon = tierObj.extraMinor > 0;
-    const previewTotalMinor = quote.amountMinor + tierObj.extraMinor * passengers;
     const dep = String(quote.metadata['departure'] || '07:10');
     const arr = String(quote.metadata['arrival'] || '08:25');
     const flightNo = String(quote.metadata['flightNo'] || '6E-412');
+    const seatChoice = pickedSeat;
 
-    setBookingBusy(true);
     setErrorMsg(null);
-    let refCode = `PNR${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
-    let settledAmountMinor = user ? quote.amountMinor : previewTotalMinor;
-
-    try {
-      if (user) {
-        const booking = await mobileApiRequest<{
-          booking: { id: string; clientReference: string; amountMinor?: number };
-        }>('/bookings', {
-          method: 'POST',
-          idempotencyKey: `flt-${quote.id.slice(0, 8)}-${Date.now()}`,
-          body: {
-            quoteId: quote.id,
-            contactName: user.displayName,
-            contactPhone: user.phoneE164,
-            selectedSeats: [pickedSeat],
-          },
-        });
-        const intent = await mobileApiRequest<{ paymentId: string }>(
-          `/bookings/${booking.booking.id}/payment-intent`,
-          { method: 'POST' },
-        );
-        const auth = await mobileApiRequest<Record<string, unknown>>(
-          `/payments/${intent.paymentId}/sandbox-authorize`,
-          { method: 'POST', body: { outcome: 'CAPTURED' } },
-        );
-        const verified = await mobileApiRequest<{ bookingStatus: string; pnrOrVoucherCode?: string }>(
-          '/payments/verify',
-          { method: 'POST', body: auth },
-        );
-        if (verified.bookingStatus !== 'CONFIRMED') {
-          throw new Error(`Provider confirmation not complete (${verified.bookingStatus}).`);
-        }
-        void queryClient.invalidateQueries({ queryKey: ['mobile-bookings'] });
-        refCode = verified.pnrOrVoucherCode || booking.booking.clientReference;
-        settledAmountMinor =
-          typeof booking.booking.amountMinor === 'number'
-            ? booking.booking.amountMinor
-            : quote.amountMinor;
-      }
-    } catch (e) {
-      setErrorMsg(
-        e instanceof Error
-          ? `Booking could not be confirmed: ${e.message}`
-          : 'Booking confirmation failed. Please retry.',
-      );
-      setSeatModalQuote(null);
-      return;
-    } finally {
-      setBookingBusy(false);
-    }
-
-    const returnDateLabel =
-      tripType === 'ROUND_TRIP' ? ` • Ret ${computeReturnIso(selectedDateIso, 3).slice(8)} Dec` : '';
-    const fareTierLabel = user
-      ? hasTierPreviewAddon
-        ? `${tierObj.name} (UI preview) • Verified base fare`
-        : `${tierObj.name} (Verified base fare)`
-      : hasTierPreviewAddon
-        ? `${tierObj.name} (Demo preview)`
-        : tierObj.name;
     setSeatModalQuote(null);
-    setConfirmedPass({
-      kind: 'FLIGHT',
-      mode: quote.mode,
-      headline: user ? 'Boarding Pass Issued!' : 'Demo Boarding Pass Preview',
-      subheadline: `${origin.code} ${tripType === 'ROUND_TRIP' ? '⇄' : '→'} ${destination.code} • ${flightNo} • ${user && hasTierPreviewAddon ? 'Base Fare' : tierObj.name}`,
-      referenceCode: refCode,
-      primaryBadge: `${origin.code} ✈ ${destination.code}`,
-      amountMinor: settledAmountMinor,
-      currency: quote.currency,
-      fields: [
-        {
-          label: 'Passenger',
-          value: `${user?.displayName || 'Guest Traveller'}${passengers > 1 ? ` +${passengers - 1}` : ''}`,
+    setBookingBusy(false);
+
+    setPendingCheckout({
+      order: {
+        title: `${origin.code} ${tripType === 'ROUND_TRIP' ? '⇄' : '→'} ${destination.code} • ${flightNo}`,
+        subtitle: `${cabin} • Seat ${seatChoice} • ${passengers} Traveller${passengers > 1 ? 's' : ''}`,
+        providerName: quote.providerName,
+        accentColor: '#0284C7',
+        previewAmountMinor: quote.amountMinor,
+        currency: quote.currency,
+        fareLines: quote.fareBreakdown?.map((f) => ({
+          label: f.label,
+          amountMinor: f.amountMinor,
+        })),
+        createServerBooking: async () => {
+          const currentUser = useSessionStore.getState().user;
+          if (!currentUser) throw new Error('Sign in required to create flight booking.');
+          const booking = await mobileApiRequest<{
+            booking: { id: string; clientReference: string; amountMinor: number; currency?: string };
+          }>('/bookings', {
+            method: 'POST',
+            idempotencyKey: `flt-${quote.id.slice(0, 8)}-${Date.now()}`,
+            body: {
+              quoteId: quote.id,
+              contactName: currentUser.displayName,
+              contactPhone: currentUser.phoneE164,
+              selectedSeats: [seatChoice],
+            },
+          });
+          return {
+            bookingId: booking.booking.id,
+            clientReference: booking.booking.clientReference,
+            amountMinor: booking.booking.amountMinor,
+            currency: booking.booking.currency || quote.currency,
+          };
         },
-        { label: 'Flight / Class', value: `${flightNo} • ${cabin}` },
-        {
-          label: 'Travel Date',
-          value: `${selectedDateObj.dow}, ${selectedDateObj.dateShort} 2026${returnDateLabel}`,
-        },
-        { label: 'Timing', value: `${dep} → ${arr}` },
-        { label: 'Seat & Gate', value: `${pickedSeat} • Gate G07` },
-        { label: 'Fare Tier', value: fareTierLabel },
-      ],
-      footerNote: user
-        ? `${quote.mode} e-Ticket • Persisted at server-verified base fare (${hasTierPreviewAddon ? `${tierObj.name} add-on is a demo UI preview; ` : ''}matches Passbook). Carry valid Govt ID.`
-        : `${quote.mode} local preview • Saver/Flexi/Super Flex add-ons are demo UI previews; sign in on Account tab to persist verified base-fare passes in Passbook.`,
+      },
+      meta: {
+        quote,
+        tierName: tierObj.name,
+        hasTierPreviewAddon,
+        dep,
+        arr,
+        flightNo,
+        seat: seatChoice,
+      },
     });
   }
 
@@ -1172,6 +1147,52 @@ export function FlightsScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Custom Cashfree Element Checkout */}
+      <SutraCashfreeCheckoutModal
+        visible={Boolean(pendingCheckout)}
+        order={pendingCheckout?.order ?? null}
+        onClose={() => setPendingCheckout(null)}
+        onSuccess={(verified) => {
+          const meta = pendingCheckout?.meta;
+          setPendingCheckout(null);
+          void queryClient.invalidateQueries({ queryKey: ['mobile-bookings'] });
+          if (!meta) return;
+          const returnDateLabel =
+            tripType === 'ROUND_TRIP'
+              ? ` • Ret ${computeReturnIso(selectedDateIso, 3).slice(8)} Dec`
+              : '';
+          const currentUser = useSessionStore.getState().user;
+          setConfirmedPass({
+            kind: 'FLIGHT',
+            mode: meta.quote.mode,
+            headline: 'Boarding Pass Issued!',
+            subheadline: `${origin.code} ${tripType === 'ROUND_TRIP' ? '⇄' : '→'} ${destination.code} • ${meta.flightNo} • ${meta.tierName}`,
+            referenceCode: verified.pnrOrVoucherCode || verified.clientReference,
+            primaryBadge: `${origin.code} ✈ ${destination.code}`,
+            amountMinor: verified.amountMinor,
+            currency: verified.currency,
+            fields: [
+              {
+                label: 'Passenger',
+                value: `${currentUser?.displayName || 'Traveller'}${passengers > 1 ? ` +${passengers - 1}` : ''}`,
+              },
+              { label: 'Flight / Class', value: `${meta.flightNo} • ${cabin}` },
+              {
+                label: 'Travel Date',
+                value: `${selectedDateObj.dow}, ${selectedDateObj.dateShort} 2026${returnDateLabel}`,
+              },
+              { label: 'Timing', value: `${meta.dep} → ${meta.arr}` },
+              { label: 'Seat & Gate', value: `${meta.seat} • Gate G07` },
+              {
+                label: 'Payment Ref',
+                value: verified.gatewayPaymentRef || verified.gatewayOrderRef,
+              },
+            ],
+            footerNote: `Verified via Cashfree PG • Saved in Passbook. Carry valid Govt ID.`,
+          });
+        }}
+      />
 
       {/* Apple-Wallet Digital Boarding Pass */}
       <BookingSuccessModal

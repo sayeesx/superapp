@@ -24,6 +24,7 @@ export interface AuthenticatedUser {
 export interface RequestWithContext extends Request {
   requestId?: string;
   user?: AuthenticatedUser;
+  rawBody?: Buffer;
 }
 
 export const ROLES_KEY = 'sutra_roles';

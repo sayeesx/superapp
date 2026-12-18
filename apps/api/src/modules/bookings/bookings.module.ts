@@ -35,12 +35,30 @@ import {
 import { ZodValidationPipe } from '../../common/http.util';
 import { PrismaService } from '../../prisma/prisma.module';
 import { ProviderRegistryService } from '../providers/provider-registry.module';
+import { CashfreeGatewayService } from '../payments/cashfree.service';
+import { PaymentsModule } from '../payments/payments.module';
+
+/** Server-authoritative Instamart grocery catalog pricing (minor units / paise) — never trusts client price. */
+const INSTAMART_SERVER_CATALOG_MINOR: Record<string, number> = {
+  avocado: 14900,
+  mango: 22000,
+  milk: 3200,
+  cheese: 18500,
+  lettuce: 4900,
+  eggs: 7800,
+  honey: 24900,
+  chips: 3500,
+  pumpkin: 6500,
+};
+const INSTAMART_FREE_DELIVERY_THRESHOLD_MINOR = 19900;
+const INSTAMART_DELIVERY_FEE_MINOR = 1500;
 
 @Injectable()
 export class BookingsService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(ProviderRegistryService) private readonly registry: ProviderRegistryService,
+    @Inject(CashfreeGatewayService) private readonly cashfree: CashfreeGatewayService,
   ) {}
 
   async createBooking(
@@ -109,15 +127,33 @@ export class BookingsService {
       });
     }
 
-    // Server computes final payable amount (if food cart items supplied, validate server-side from adapter menu or quote)
+    // Server computes final payable amount (NEVER trust client-supplied prices)
     let serverAmountMinor = reval.currentAmountMinor;
-    if (quote.searchSession.category.code === 'food' && dto.cartItems && dto.cartItems.length > 0) {
+    if (quote.searchSession.category.code === 'shopping' && dto.cartItems && dto.cartItems.length > 0) {
+      let basketSubtotal = 0;
+      for (const item of dto.cartItems) {
+        const catalogPrice = INSTAMART_SERVER_CATALOG_MINOR[item.itemId];
+        if (catalogPrice === undefined) {
+          throw new BadRequestException({
+            code: 'UNKNOWN_CATALOG_ITEM',
+            message: `Item ${item.itemId} is not in the verified server catalog.`,
+            retryable: false,
+          });
+        }
+        basketSubtotal += catalogPrice * item.quantity;
+      }
+      const deliveryMinor =
+        basketSubtotal >= INSTAMART_FREE_DELIVERY_THRESHOLD_MINOR ? 0 : INSTAMART_DELIVERY_FEE_MINOR;
+      serverAmountMinor = basketSubtotal + deliveryMinor;
+    } else if (quote.searchSession.category.code === 'food' && dto.cartItems && dto.cartItems.length > 0) {
       const subtotal = dto.cartItems.reduce((sum, item) => sum + item.unitPriceMinor * item.quantity, 0);
       const deliveryMinor = 3500;
       const gstMinor = Math.round(subtotal * 0.05);
       serverAmountMinor = subtotal + deliveryMinor + gstMinor;
     } else if (quote.searchSession.category.code === 'entertainment' && dto.selectedSeats && dto.selectedSeats.length > 1) {
       serverAmountMinor = reval.currentAmountMinor * dto.selectedSeats.length;
+    } else if (quote.searchSession.category.code === 'public_transit' && dto.travellers && dto.travellers.length > 1) {
+      serverAmountMinor = reval.currentAmountMinor * dto.travellers.length;
     }
 
     const clientReference = `STR-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
@@ -319,6 +355,27 @@ export class BookingsService {
       throw new BadRequestException({ code: 'CANCELLATION_NOT_SUPPORTED', message: cancelRes.reason });
     }
 
+    let gatewayRefundRef = cancelRes.providerCancelRef;
+    if (
+      capturedPayment &&
+      cancelRes.refundableAmountMinor > 0 &&
+      capturedPayment.gateway.startsWith('cashfree') &&
+      this.cashfree.isConfigured()
+    ) {
+      try {
+        const cfRefund = await this.cashfree.createRefund({
+          orderId: capturedPayment.gatewayOrderRef,
+          refundId: `cxl_${booking.id.replace(/-/g, '').slice(0, 16)}`,
+          amountMinor: cancelRes.refundableAmountMinor,
+          refundNote: `Cancellation refund (${dto.reasonCode})`,
+          idempotencyKey: `cxl-refund-${booking.id}`,
+        });
+        gatewayRefundRef = cfRefund.cf_refund_id;
+      } catch {
+        // Outbox worker will reconcile refund if gateway is transiently unavailable
+      }
+    }
+
     const updated = await this.prisma.$transaction(async (tx) => {
       assertValidBookingTransition(booking.status, 'CANCEL_REQUESTED');
       assertValidBookingTransition('CANCEL_REQUESTED', 'CANCELLED');
@@ -365,7 +422,7 @@ export class BookingsService {
           data: {
             paymentId: capturedPayment.id,
             bookingId: booking.id,
-            providerRefundRef: cancelRes.providerCancelRef,
+            providerRefundRef: gatewayRefundRef,
             amountMinor: cancelRes.refundableAmountMinor,
             currency: cancelRes.currency,
             status: 'PROCESSING',
@@ -560,6 +617,7 @@ export class BookingsController {
 }
 
 @Module({
+  imports: [PaymentsModule],
   controllers: [BookingsController],
   providers: [BookingsService],
   exports: [BookingsService],

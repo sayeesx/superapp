@@ -183,6 +183,7 @@ export function CheckoutSheet({ quote, onClose, extraPayload }: CheckoutSheetPro
       }>(`/bookings/${bookingRes.booking.id}/payment-intent`, {
         method: 'POST',
         idempotencyKey: `pay-${bookingRes.booking.id}`,
+        body: { gateway: 'razorpay' },
       });
       setPaymentIntent(intent);
       setStep('payment');

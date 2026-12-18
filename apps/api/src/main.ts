@@ -1,4 +1,5 @@
-import 'dotenv/config';
+import { loadMonorepoEnv } from './common/env.util';
+loadMonorepoEnv();
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -7,7 +8,7 @@ import { AppModule } from './app.module';
 import { StandardExceptionFilter } from './common/http.util';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { bufferLogs: false });
+  const app = await NestFactory.create(AppModule, { bufferLogs: false, rawBody: true });
 
   app.use(helmet());
   app.enableCors({

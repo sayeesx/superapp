@@ -19,6 +19,11 @@ import { formatInrFromMinor, radii } from '@sutra/design-system';
 import { INSTAMART_ASSETS } from '../lib/media';
 import { useSessionStore } from '../store/session.store';
 import { BookingSuccessModal, type TicketPassPayload } from '../components/BookingSuccessModal';
+import {
+  SutraCashfreeCheckoutModal,
+  type CashfreeCheckoutOrderRequest,
+} from '../components/SutraCashfreeCheckoutModal';
+import { mobileApiRequest } from '../lib/api';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../lib/haptics';
 import { useResponsive } from '../lib/responsive';
 
@@ -236,6 +241,11 @@ export function InstamartScreen() {
   const [cart, setCart] = useState<Record<string, number>>({ mango: 1, avocado: 1 });
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [confirmedTicket, setConfirmedTicket] = useState<TicketPassPayload | null>(null);
+  const [pendingCheckout, setPendingCheckout] = useState<{
+    order: CashfreeCheckoutOrderRequest;
+    itemCount: number;
+    deliveryMinor: number;
+  } | null>(null);
 
   const firstName = user?.displayName ? user.displayName.split(' ')[0] : 'Friend';
   const productCardW = Math.floor((width - gutter * 2 - 10) / 2);
@@ -301,25 +311,67 @@ export function InstamartScreen() {
   function handlePlaceOrder() {
     if (cartCount === 0) return;
     triggerImpactHaptic('medium');
+    const entriesSnapshot = [...cartEntries];
+    const countSnapshot = cartCount;
+    const subtotalSnapshot = cartSubtotalMinor;
+    const deliverySnapshot = deliveryFeeMinor;
+    const grandTotalSnapshot = cartGrandTotalMinor;
+
     setCheckoutOpen(false);
-    setConfirmedTicket({
-      kind: 'INSTAMART',
-      mode: 'DEMO',
-      headline: 'Instamart Basket Confirmed!',
-      subheadline: `${cartCount} fresh item${cartCount > 1 ? 's' : ''} packed from ${city} dark store`,
-      referenceCode: `IM-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
-      primaryBadge: '8 MINS EXPRESS',
-      amountMinor: cartGrandTotalMinor,
-      currency: 'INR',
-      fields: [
-        { label: 'Delivery ETA', value: '8 mins express' },
-        { label: 'Items', value: `${cartCount} fresh picks` },
-        { label: 'Delivery Fee', value: deliveryFeeMinor === 0 ? 'FREE' : formatInrFromMinor(deliveryFeeMinor) },
-        { label: 'Drop Address', value: `MG Road, ${city}` },
-      ],
-      footerNote: 'Demo quick-commerce order confirmation • Verified live ONDC retail settlement pending.',
+    setPendingCheckout({
+      itemCount: countSnapshot,
+      deliveryMinor: deliverySnapshot,
+      order: {
+        title: `Sutra Instamart (${countSnapshot} item${countSnapshot > 1 ? 's' : ''})`,
+        subtitle: `8 mins express delivery • ${city}`,
+        providerName: 'Sutra Instamart Hub',
+        accentColor: '#0D8D5C',
+        previewAmountMinor: grandTotalSnapshot,
+        currency: 'INR',
+        fareLines: [
+          { label: `Basket subtotal (${countSnapshot} items)`, amountMinor: subtotalSnapshot },
+          { label: 'Express delivery fee', amountMinor: deliverySnapshot },
+        ],
+        createServerBooking: async () => {
+          const currentUser = useSessionStore.getState().user;
+          if (!currentUser) throw new Error('Sign in required to place your Instamart order.');
+          const searchRes = await mobileApiRequest<{ comparableQuotes: Array<{ id: string }> }>(
+            '/searches',
+            {
+              method: 'POST',
+              body: { categoryCode: 'shopping' },
+            },
+          );
+          const quoteId = searchRes.comparableQuotes?.[0]?.id;
+          if (!quoteId) throw new Error('Instamart store quote unavailable.');
+
+          const booking = await mobileApiRequest<{
+            booking: { id: string; clientReference: string; amountMinor: number; currency?: string };
+          }>('/bookings', {
+            method: 'POST',
+            idempotencyKey: `im-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            body: {
+              quoteId,
+              contactName: currentUser.displayName,
+              contactPhone: currentUser.phoneE164,
+              deliveryAddress: `MG Road, ${city}`,
+              cartItems: entriesSnapshot.map((e) => ({
+                itemId: e.item.id,
+                name: e.item.name,
+                quantity: e.qty,
+                unitPriceMinor: e.item.priceMinor,
+              })),
+            },
+          });
+          return {
+            bookingId: booking.booking.id,
+            clientReference: booking.booking.clientReference,
+            amountMinor: booking.booking.amountMinor,
+            currency: booking.booking.currency || 'INR',
+          };
+        },
+      },
     });
-    setCart({});
   }
 
   function renderProductCard(item: GroceryProduct, cardWidth = productCardW) {
@@ -1130,6 +1182,41 @@ export function InstamartScreen() {
           </View>
         </View>
       </Modal>
+
+      <SutraCashfreeCheckoutModal
+        visible={Boolean(pendingCheckout)}
+        order={pendingCheckout?.order ?? null}
+        onClose={() => setPendingCheckout(null)}
+        onSuccess={(verified) => {
+          const meta = pendingCheckout;
+          setPendingCheckout(null);
+          setCart({});
+          if (!meta) return;
+          setConfirmedTicket({
+            kind: 'INSTAMART',
+            mode: 'SANDBOX',
+            headline: 'Instamart Basket Confirmed!',
+            subheadline: `${meta.itemCount} fresh item${meta.itemCount > 1 ? 's' : ''} packed from ${city} dark store`,
+            referenceCode: verified.pnrOrVoucherCode || verified.clientReference,
+            primaryBadge: '8 MINS EXPRESS',
+            amountMinor: verified.amountMinor,
+            currency: verified.currency,
+            fields: [
+              { label: 'Delivery ETA', value: '8 mins express' },
+              { label: 'Items', value: `${meta.itemCount} fresh picks` },
+              {
+                label: 'Delivery Fee',
+                value: meta.deliveryMinor === 0 ? 'FREE' : formatInrFromMinor(meta.deliveryMinor),
+              },
+              {
+                label: 'Payment Ref',
+                value: verified.gatewayPaymentRef || verified.gatewayOrderRef,
+              },
+            ],
+            footerNote: 'Verified via Cashfree PG • Saved in your Sutra Passbook.',
+          });
+        }}
+      />
 
       <BookingSuccessModal
         visible={Boolean(confirmedTicket)}

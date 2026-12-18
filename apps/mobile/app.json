@@ -9,7 +9,16 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "in.sutra.superapp"
+      "bundleIdentifier": "in.sutra.superapp",
+      "infoPlist": {
+        "LSApplicationQueriesSchemes": [
+          "phonepe",
+          "tez",
+          "paytm",
+          "bhim",
+          "credpay"
+        ]
+      }
     },
     "android": {
       "package": "in.sutra.superapp",
