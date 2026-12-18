@@ -1034,7 +1034,10 @@ function StandardCategoryScreen({ categoryCode }: { categoryCode: string }) {
               </Text>
               <Text style={styles.cartBarSub}>Arriving in 8 mins • Demo checkout</Text>
             </View>
-            <Text style={styles.cartBarCta}>Place Order →</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+              <Text style={styles.cartBarCta}>Place Order</Text>
+              <Ionicons name="chevron-forward" size={14} color="#FFFFFF" />
+            </View>
           </Pressable>
         </View>
       )}

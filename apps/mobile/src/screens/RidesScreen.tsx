@@ -9,7 +9,6 @@ import {
   View,
   type ImageSourcePropType,
 } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
@@ -18,17 +17,47 @@ import { Ionicons } from '@expo/vector-icons';
 import { formatInrFromMinor, radii } from '@sutra/design-system';
 import type { QuoteItemView } from '@sutra/contracts';
 import { mobileApiRequest } from '../lib/api';
-import { BRAND_LOGOS, CATEGORY_3D_ICONS, getCompanyLogo, MAP_PREVIEW_IMAGE } from '../lib/media';
+import { BRAND_LOGOS, CATEGORY_3D_ICONS, getCompanyLogo } from '../lib/media';
 import { useSessionStore } from '../store/session.store';
 import { BookingSuccessModal, type TicketPassPayload } from '../components/BookingSuccessModal';
-import { CoverImage } from '../components/CoverImage';
+import { UberRideMap, type MapCoordinate } from '../components/UberRideMap';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../lib/haptics';
 import { useResponsive } from '../lib/responsive';
 
+const CITY_PICKUP_COORDS: Record<string, { label: string; coord: MapCoordinate }> = {
+  Kochi: { label: 'MG Road', coord: { lat: 9.9722, lng: 76.2845 } },
+  Bengaluru: { label: 'Indiranagar', coord: { lat: 12.9784, lng: 77.6408 } },
+  Kozhikode: { label: 'Beach Road', coord: { lat: 11.2588, lng: 75.7804 } },
+  Mumbai: { label: 'Bandra West', coord: { lat: 19.0596, lng: 72.8295 } },
+  'Delhi NCR': { label: 'Connaught Place', coord: { lat: 28.6315, lng: 77.2167 } },
+  Chennai: { label: 'Anna Nagar', coord: { lat: 13.085, lng: 80.2101 } },
+};
+
 const RIDE_DESTINATIONS = [
-  { id: 'airport', label: 'Airport', drop: 'Cochin International Airport', eta: '28 min • 24 km', logo: BRAND_LOGOS.cial },
-  { id: 'lulu', label: 'LuLu Mall', drop: 'LuLu International Mall, Edappally', eta: '14 min • 8.2 km', logo: BRAND_LOGOS.lulu },
-  { id: 'infopark', label: 'Infopark', drop: 'Infopark Phase II, Kakkanad', eta: '22 min • 14 km', logo: BRAND_LOGOS.infopark },
+  {
+    id: 'airport',
+    label: 'Airport',
+    drop: 'Cochin International Airport',
+    eta: '28 min • 24 km',
+    logo: BRAND_LOGOS.cial,
+    coord: { lat: 10.1518, lng: 76.4019 },
+  },
+  {
+    id: 'lulu',
+    label: 'LuLu Mall',
+    drop: 'LuLu International Mall, Edappally',
+    eta: '14 min • 8.2 km',
+    logo: BRAND_LOGOS.lulu,
+    coord: { lat: 10.027, lng: 76.3082 },
+  },
+  {
+    id: 'infopark',
+    label: 'Infopark',
+    drop: 'Infopark Phase II, Kakkanad',
+    eta: '22 min • 14 km',
+    logo: BRAND_LOGOS.infopark,
+    coord: { lat: 10.0104, lng: 76.3612 },
+  },
 ];
 
 function getVehicle3DAsset(_cls: string, isBus: boolean): ImageSourcePropType {
@@ -40,7 +69,7 @@ export function RidesScreen() {
   const router = useRouter();
   const { height, gutter, rs, rf } = useResponsive();
   const { user, city } = useSessionStore();
-  const mapHeight = Math.min(194, Math.max(148, Math.round(height * 0.22)));
+  const mapHeight = Math.min(276, Math.max(216, Math.round(height * 0.34)));
   const [modeTab, setModeTab] = useState<'mobility' | 'travel_bus'>('mobility');
   const [destIdx, setDestIdx] = useState(0);
   const [quotes, setQuotes] = useState<QuoteItemView[]>([]);
@@ -153,24 +182,32 @@ export function RidesScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <StatusBar style="dark" />
       <View style={styles.container}>
-        <CoverImage source={{ uri: MAP_PREVIEW_IMAGE }} style={[styles.mapArea, { height: mapHeight }]}>
-          <LinearGradient
-            colors={['rgba(15,23,42,0.44)', 'rgba(15,23,42,0.16)', 'rgba(15,23,42,0.56)']}
-            style={styles.mapTint}
-          >
-            <Svg width="100%" height={110} viewBox="0 0 320 110" style={styles.svgRouteOverlay}>
-              <Path
-                d="M 52 84 C 110 24, 210 24, 268 78"
-                stroke="#00B14F"
-                strokeWidth={4}
-                strokeLinecap="round"
-                fill="none"
-              />
-              <Circle cx={52} cy={84} r={12} fill="rgba(0,177,79,0.28)" />
-              <Circle cx={52} cy={84} r={6} fill="#00B14F" stroke="#FFFFFF" strokeWidth={2.5} />
-              <Circle cx={268} cy={78} r={6} fill="#111418" stroke="#FFFFFF" strokeWidth={2.5} />
-            </Svg>
-
+        <UberRideMap
+          height={mapHeight}
+          pickup={
+            modeTab === 'mobility'
+              ? (CITY_PICKUP_COORDS[city]?.coord || CITY_PICKUP_COORDS['Kochi']!.coord)
+              : { lat: 11.2588, lng: 75.7804 }
+          }
+          dropoff={
+            modeTab === 'mobility'
+              ? city === 'Kochi'
+                ? activeDest.coord
+                : {
+                    lat: (CITY_PICKUP_COORDS[city]?.coord.lat || 9.9722) + 0.055,
+                    lng: (CITY_PICKUP_COORDS[city]?.coord.lng || 76.2845) + 0.048,
+                  }
+              : (CITY_PICKUP_COORDS[city]?.coord || CITY_PICKUP_COORDS['Kochi']!.coord)
+          }
+          pickupLabel={
+            modeTab === 'mobility'
+              ? (CITY_PICKUP_COORDS[city]?.label || 'Pickup')
+              : 'Kozhikode'
+          }
+          dropoffLabel={modeTab === 'mobility' ? activeDest.label : city}
+          etaLabel={routeInfo.eta}
+          mode={modeTab}
+          topOverlay={
             <View style={styles.mapTopRow}>
               <Pressable
                 accessibilityRole="button"
@@ -218,15 +255,8 @@ export function RidesScreen() {
 
               <View style={{ width: 38 }} />
             </View>
-
-            <View style={styles.etaFloatingCenter}>
-              <View style={styles.etaBadge}>
-                <Ionicons name="navigate" size={11} color="#4ADE80" />
-                <Text style={styles.etaBadgeText}>{routeInfo.eta}</Text>
-              </View>
-            </View>
-          </LinearGradient>
-        </CoverImage>
+          }
+        />
 
         <View style={styles.sheet}>
           <View style={styles.handle} />

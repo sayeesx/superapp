@@ -7,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import Reanimated, {
@@ -145,6 +146,8 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
   const reclinerSeatW = Math.max(33, Math.min(40, Math.floor((width - 72) / 6) - 6));
 
   const [formatFilter, setFormatFilter] = useState<(typeof MODE_SEGMENTS)[number]>('All');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [movieQuery, setMovieQuery] = useState('');
   const [selectedDateKey, setSelectedDateKey] = useState(UPCOMING_DATES[0]!.key);
   const [selectedMovieId, setSelectedMovieId] = useState(
     initialMovieId && FEATURED_MOVIES.some((m) => m.id === initialMovieId)
@@ -223,14 +226,25 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
   }, [city]);
 
   const filteredMovies = useMemo(() => {
-    if (formatFilter === 'All') return FEATURED_MOVIES;
-    if (formatFilter === 'Malayalam' || formatFilter === 'Hollywood') {
-      return FEATURED_MOVIES.filter((m) => m.industry === formatFilter);
-    }
-    return FEATURED_MOVIES.filter((m) =>
-      m.formats.some((f) => f.toUpperCase().includes(formatFilter.toUpperCase())),
-    );
-  }, [formatFilter]);
+    const q = movieQuery.trim().toLowerCase();
+    return FEATURED_MOVIES.filter((m) => {
+      const matchesFormat =
+        formatFilter === 'All'
+          ? true
+          : formatFilter === 'Malayalam' || formatFilter === 'Hollywood'
+            ? m.industry === formatFilter
+            : m.formats.some((f) => f.toUpperCase().includes(formatFilter.toUpperCase()));
+      if (!matchesFormat) return false;
+      if (!q) return true;
+      return (
+        m.title.toLowerCase().includes(q) ||
+        m.genre.toLowerCase().includes(q) ||
+        m.language.toLowerCase().includes(q) ||
+        m.industry.toLowerCase().includes(q) ||
+        m.cinemas.some((c) => c.name.toLowerCase().includes(q))
+      );
+    });
+  }, [formatFilter, movieQuery]);
 
   const activeMovie =
     filteredMovies.find((m) => m.id === selectedMovieId) ||
@@ -395,15 +409,54 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
                   <Text style={styles.cityInlineText}>{city}</Text>
                 </View>
               </View>
-              <View style={styles.headerRightSpacer} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={searchOpen ? 'Close movie search' : 'Search movies and cinemas'}
+                onPress={() => {
+                  triggerSelectionHaptic();
+                  if (searchOpen) {
+                    setMovieQuery('');
+                    setSearchOpen(false);
+                  } else {
+                    setSearchOpen(true);
+                  }
+                }}
+                style={styles.circleBtn}
+              >
+                <Ionicons name={searchOpen ? 'close' : 'search'} size={18} color="#FFFFFF" />
+              </Pressable>
             </View>
+
+            {searchOpen && (
+              <View style={[styles.movieSearchWrap, { marginHorizontal: gutter }]}>
+                <Ionicons name="search" size={16} color="#94A3B8" />
+                <TextInput
+                  accessibilityLabel="Search movies, genres, or cinemas"
+                  value={movieQuery}
+                  onChangeText={setMovieQuery}
+                  autoFocus
+                  placeholder="Search Avengers, Mayan, Dune, PVR..."
+                  placeholderTextColor="#64748B"
+                  style={styles.movieSearchInput}
+                />
+                {movieQuery.length > 0 && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear movie search"
+                    onPress={() => setMovieQuery('')}
+                  >
+                    <Ionicons name="close-circle" size={16} color="#94A3B8" />
+                  </Pressable>
+                )}
+              </View>
+            )}
           </Reanimated.View>
 
           {/* Language & Format Filter Strip */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterRow}
+            contentContainerStyle={[styles.filterRow, { paddingHorizontal: gutter }]}
           >
             {MODE_SEGMENTS.map((fmt) => {
               const active = fmt === formatFilter;
@@ -426,12 +479,25 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
             })}
           </ScrollView>
 
-          {/* BookMyShow / District Style 2:3 Poster Carousel (Clean Unobstructed Posters + Aligned Meta Below) */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={[styles.posterCarousel, { paddingHorizontal: gutter }]}
-          >
+          {filteredMovies.length === 0 ? (
+            <View style={[styles.emptySearchBox, { marginHorizontal: gutter }]}>
+              <Text style={styles.emptySearchTitle}>No movies matched &ldquo;{movieQuery}&rdquo;</Text>
+              <Pressable
+                onPress={() => {
+                  setMovieQuery('');
+                  setFormatFilter('All');
+                }}
+                style={styles.resetFilterBtn}
+              >
+                <Text style={styles.resetFilterText}>Reset search</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={[styles.posterCarousel, { paddingHorizontal: gutter }]}
+            >
             {filteredMovies.map((m) => {
               const selected = m.id === activeMovie.id;
               return (
@@ -487,6 +553,7 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
               );
             })}
           </ScrollView>
+          )}
         </LinearGradient>
 
         {/* Perfectly Aligned Booking Body */}
@@ -550,8 +617,9 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
                     style={[styles.datePill, active && styles.datePillActive]}
                   >
                     <Text style={[styles.dateDow, active && styles.dateTextActive]}>{d.dow}</Text>
-                    <Text style={[styles.dateNum, active && styles.dateTextActive]}>{d.day}</Text>
-                    <Text style={[styles.dateMon, active && styles.dateTextActive]}>{d.mon}</Text>
+                    <Text style={[styles.dateNum, active && styles.dateTextActive]}>
+                      {d.day} {d.mon}
+                    </Text>
                   </Pressable>
                 );
               })}
@@ -969,30 +1037,65 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   circleBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: 'rgba(255,255,255,0.12)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerCenter: { alignItems: 'center', gap: 1 },
-  headerScreenTitle: { color: '#FFFFFF', fontSize: 18, fontFamily: 'Manrope_800ExtraBold', letterSpacing: -0.3 },
+  headerScreenTitle: { color: '#FFFFFF', fontSize: 17, fontFamily: 'Manrope_800ExtraBold', letterSpacing: -0.3 },
   cityInline: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  cityInlineText: { color: '#CBD5E1', fontSize: 11.5, fontFamily: 'Manrope_600SemiBold' },
-  headerRightSpacer: { width: 38 },
+  cityInlineText: { color: '#CBD5E1', fontSize: 11, fontFamily: 'Manrope_600SemiBold' },
+  movieSearchWrap: {
+    marginTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(11, 12, 16, 0.56)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+    borderRadius: 12,
+    paddingHorizontal: 11,
+    height: 38,
+  },
+  movieSearchInput: {
+    flex: 1,
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontFamily: 'Manrope_500Medium',
+    paddingVertical: 0,
+  },
+  emptySearchBox: {
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: 14,
+    padding: 16,
+    alignItems: 'center',
+    gap: 8,
+  },
+  emptySearchTitle: { color: '#E2E8F0', fontSize: 13, fontFamily: 'Manrope_700Bold' },
+  resetFilterBtn: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 99,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  resetFilterText: { color: '#0B0C10', fontSize: 11.5, fontFamily: 'Manrope_800ExtraBold' },
 
-  filterRow: { paddingHorizontal: 16, gap: 8 },
+  filterRow: { paddingHorizontal: 16, gap: 7 },
   filterChip: {
     backgroundColor: 'rgba(255,255,255,0.08)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.12)',
     borderRadius: radii.pill,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 4.5,
   },
   filterChipActive: { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' },
-  filterChipText: { color: 'rgba(255,255,255,0.82)', fontSize: 12, fontFamily: 'Manrope_700Bold' },
+  filterChipText: { color: 'rgba(255,255,255,0.82)', fontSize: 11.5, fontFamily: 'Manrope_700Bold' },
   filterChipTextActive: { color: '#0B0C10' },
 
   // Authentic BookMyShow / District 2:3 Poster Carousel
@@ -1066,22 +1169,22 @@ const styles = StyleSheet.create({
   sectionMetaRight: { color: '#8490A3', fontSize: 11.5, fontFamily: 'Manrope_600SemiBold' },
   sectionSub: { color: '#8490A3', fontSize: 12, fontFamily: 'Manrope_500Medium', marginTop: 1 },
 
-  // Compact Uniform Date Tiles
-  dateRow: { paddingHorizontal: 16, gap: 8 },
+  // Compact Slim Date Tiles
+  dateRow: { paddingHorizontal: 16, gap: 7 },
   datePill: {
-    width: 58,
-    paddingVertical: 8,
-    borderRadius: 12,
+    minWidth: 66,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
     backgroundColor: '#14161F',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.09)',
     alignItems: 'center',
     gap: 1,
   },
   datePillActive: { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' },
-  dateDow: { color: '#8490A3', fontSize: 9.5, fontFamily: 'Manrope_700Bold' },
-  dateNum: { color: '#FFFFFF', fontSize: 16.5, fontFamily: 'Manrope_800ExtraBold', fontVariant: ['tabular-nums'] },
-  dateMon: { color: '#8490A3', fontSize: 9.5, fontFamily: 'Manrope_700Bold' },
+  dateDow: { color: '#8490A3', fontSize: 9, fontFamily: 'Manrope_700Bold', letterSpacing: 0.3 },
+  dateNum: { color: '#FFFFFF', fontSize: 12.5, fontFamily: 'Manrope_800ExtraBold', fontVariant: ['tabular-nums'] },
   dateTextActive: { color: '#0B0C10' },
 
   legendInline: { flexDirection: 'row', gap: 12, alignItems: 'center' },
@@ -1119,12 +1222,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#1B1E2A',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 11,
-    paddingTop: 9,
-    paddingBottom: 8,
-    paddingHorizontal: 6,
+    borderRadius: 10,
+    paddingTop: 6.5,
+    paddingBottom: 6,
+    paddingHorizontal: 5,
     alignItems: 'center',
-    gap: 2,
+    gap: 1.5,
     overflow: 'hidden',
     position: 'relative',
   },
@@ -1133,11 +1236,11 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    height: 2.5,
+    height: 2,
   },
-  showtimeTime: { color: '#FFFFFF', fontSize: 12.5, fontFamily: 'Manrope_800ExtraBold', fontVariant: ['tabular-nums'] },
-  showtimeFormat: { color: '#94A3B8', fontSize: 9.5, fontFamily: 'Manrope_600SemiBold' },
-  showtimePrice: { color: '#CBD5E1', fontSize: 10.5, fontFamily: 'Manrope_700Bold', fontVariant: ['tabular-nums'] },
+  showtimeTime: { color: '#FFFFFF', fontSize: 12, fontFamily: 'Manrope_800ExtraBold', fontVariant: ['tabular-nums'] },
+  showtimeFormat: { color: '#94A3B8', fontSize: 9, fontFamily: 'Manrope_600SemiBold' },
+  showtimePrice: { color: '#CBD5E1', fontSize: 10, fontFamily: 'Manrope_700Bold', fontVariant: ['tabular-nums'] },
 
   handoffRowCard: {
     flexDirection: 'row',

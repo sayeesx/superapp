@@ -57,12 +57,19 @@ export default function RootLayout() {
           screenOptions={{
             headerShown: false,
             animation: 'slide_from_right',
+            animationDuration: 160,
             gestureEnabled: true,
           }}
         >
-          <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
-          <Stack.Screen name="search" options={{ animation: 'slide_from_right' }} />
-          <Stack.Screen name="category/[code]" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
+          <Stack.Screen
+            name="search"
+            options={{ animation: 'fade_from_bottom', animationDuration: 150 }}
+          />
+          <Stack.Screen
+            name="category/[code]"
+            options={{ animation: 'slide_from_right', animationDuration: 160 }}
+          />
         </Stack>
       </QueryClientProvider>
     </SafeAreaProvider>

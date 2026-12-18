@@ -114,9 +114,9 @@ export default function MobileBookingsScreen() {
           ]}
         >
           <Reanimated.View style={[styles.headerInner, headerStyle]}>
-            <Text style={styles.eyebrow}>SUTRA PASSBOOK &amp; RECEIPTS</Text>
+            <Text style={styles.eyebrow}>DIGITAL WALLET &amp; RECEIPTS</Text>
             <View style={styles.rowBetween}>
-              <Text style={[styles.heroTitle, { fontSize: rf(22) }]}>Activity &amp; Tickets</Text>
+              <Text style={[styles.heroTitle, { fontSize: rf(22) }]}>My Passes</Text>
               {user && (
                 <Pressable onPress={() => void refetch()} style={styles.refreshChip}>
                   <Ionicons name="refresh" size={14} color="#FFFFFF" />

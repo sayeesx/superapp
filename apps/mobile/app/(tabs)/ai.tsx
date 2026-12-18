@@ -14,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -67,12 +68,12 @@ interface GlobalSearchIntent {
 }
 
 interface StarterCard {
-  id: string;
+  id: 'flights' | 'movies' | 'rides' | 'food';
   title: string;
   prompt: string;
-  logo: ImageSourcePropType;
   gradient: readonly [string, string, string];
   borderColor: string;
+  iconColor: string;
   titleColor: string;
 }
 
@@ -86,42 +87,132 @@ type AgentModeId = (typeof AGENT_MODES)[number]['id'];
 
 const STARTER_CARDS: StarterCard[] = [
   {
-    id: 'starter-flights',
+    id: 'flights',
     title: 'Compare flights',
     prompt: 'Cheapest non-stop flights COK to BLR this week',
-    logo: AIRLINE_TAIL_ICONS['6E'],
-    gradient: ['#EAF3FF', '#DBEAFE', '#F5F9FF'],
-    borderColor: '#C7DDFC',
-    titleColor: '#0C2D57',
+    gradient: ['#FFFFFF', '#F7FAFF', '#EEF4FF'],
+    borderColor: '#E5EEFC',
+    iconColor: '#2563EB',
+    titleColor: '#0F172A',
   },
   {
-    id: 'starter-movies',
+    id: 'movies',
     title: 'Movies & IMAX',
     prompt: 'Dec 2026 Malayalam & Hollywood IMAX showtimes',
-    logo: BRAND_LOGOS.pvr,
-    gradient: ['#FDF2F8', '#FCE4F1', '#FFF8FC'],
-    borderColor: '#F6CDE1',
-    titleColor: '#581234',
+    gradient: ['#FFFFFF', '#FEF8FB', '#FAF0F6'],
+    borderColor: '#F3E3EC',
+    iconColor: '#DB2777',
+    titleColor: '#0F172A',
   },
   {
-    id: 'starter-rides',
+    id: 'rides',
     title: 'Airport rides',
     prompt: 'Book an airport cab from MG Road right now',
-    logo: BRAND_LOGOS.uber,
-    gradient: ['#ECFDF5', '#D6F5E8', '#F5FEFA'],
-    borderColor: '#BCEAD5',
-    titleColor: '#064E3B',
+    gradient: ['#FFFFFF', '#F6FCF9', '#EDF8F3'],
+    borderColor: '#DFF0E7',
+    iconColor: '#059669',
+    titleColor: '#0F172A',
   },
   {
-    id: 'starter-food',
+    id: 'food',
     title: 'Order food',
     prompt: 'Top rated Malabar biryani kitchens under ₹300',
-    logo: BRAND_LOGOS.swiggy,
-    gradient: ['#FFF7ED', '#FFECD4', '#FFFBF5'],
-    borderColor: '#FAD7B0',
-    titleColor: '#7C2D12',
+    gradient: ['#FFFFFF', '#FFFAF5', '#FDF3EA'],
+    borderColor: '#F4E6D8',
+    iconColor: '#EA580C',
+    titleColor: '#0F172A',
   },
 ];
+
+function AestheticStarterIcon({
+  kind,
+  color,
+}: {
+  kind: StarterCard['id'];
+  color: string;
+}) {
+  if (kind === 'flights') {
+    return (
+      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+        <Path
+          d="M21 5.5L13.5 11.4L14.4 18.8L12.1 20L9.7 13.8L5.4 16.5L5.8 19.3L4 20.1L2.6 16.5L1.2 14.3L3.1 13.4L5.6 14.6L9.4 11.1L4.6 6.4L6.8 5.2L12.7 8.4L19.1 3.5C19.8 3 20.8 3.2 21.2 3.9C21.5 4.4 21.4 5.1 21 5.5Z"
+          fill={color}
+          fillOpacity={0.14}
+          stroke={color}
+          strokeWidth={1.7}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
+    );
+  }
+  if (kind === 'movies') {
+    return (
+      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+        <Path
+          d="M4 7.5C4 6.12 5.12 5 6.5 5H17.5C18.88 5 20 6.12 20 7.5V9.7C18.95 10 18.2 10.9 18.2 12C18.2 13.1 18.95 14 20 14.3V16.5C20 17.88 18.88 19 17.5 19H6.5C5.12 19 4 17.88 4 16.5V14.3C5.05 14 5.8 13.1 5.8 12C5.8 10.9 5.05 10 4 9.7V7.5Z"
+          fill={color}
+          fillOpacity={0.13}
+          stroke={color}
+          strokeWidth={1.7}
+          strokeLinejoin="round"
+        />
+        <Path
+          d="M12 8.7L12.95 10.65L15.1 10.95L13.55 12.45L13.9 14.6L12 13.6L10.1 14.6L10.45 12.45L8.9 10.95L11.05 10.65L12 8.7Z"
+          fill={color}
+        />
+      </Svg>
+    );
+  }
+  if (kind === 'rides') {
+    return (
+      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+        <Path
+          d="M5.5 17.5C5.5 12.8 9.2 12.8 12 12.8C14.8 12.8 18.5 12.8 18.5 7.5"
+          stroke={color}
+          strokeWidth={1.8}
+          strokeLinecap="round"
+          strokeDasharray="2.5 3"
+        />
+        <Circle cx="5.5" cy="17.5" r="2.7" fill={color} fillOpacity={0.18} stroke={color} strokeWidth={1.8} />
+        <Path
+          d="M18.5 11.2C18.5 11.2 21.5 8.5 21.5 6.2C21.5 4.54 20.16 3.2 18.5 3.2C16.84 3.2 15.5 4.54 15.5 6.2C15.5 8.5 18.5 11.2 18.5 11.2Z"
+          fill={color}
+          fillOpacity={0.15}
+          stroke={color}
+          strokeWidth={1.7}
+          strokeLinejoin="round"
+        />
+        <Circle cx="18.5" cy="6.1" r="1.1" fill={color} />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M4 17.2H20"
+        stroke={color}
+        strokeWidth={1.85}
+        strokeLinecap="round"
+      />
+      <Path
+        d="M5.2 17.2C5.2 12.7 8.24 9.5 12 9.5C15.76 9.5 18.8 12.7 18.8 17.2"
+        fill={color}
+        fillOpacity={0.14}
+        stroke={color}
+        strokeWidth={1.75}
+        strokeLinecap="round"
+      />
+      <Circle cx="12" cy="7.5" r="1.35" stroke={color} strokeWidth={1.65} />
+      <Path
+        d="M9 5.5C9 4.7 9.6 4.1 9.6 3.4M15 5.5C15 4.7 14.4 4.1 14.4 3.4"
+        stroke={color}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
 
 const EXTRA_PROMPTS = [
   'Show active December promo codes',
@@ -571,7 +662,7 @@ export default function MobileAiScreen() {
                 </Text>
               </View>
 
-              {/* 4 Gradient Starter Boxes — ZERO Box/Container Backgrounds Around Logos */}
+              {/* 4 Soft Light-Gradient Starter Boxes with Aesthetic Minimalist Icons */}
               <View style={styles.starterGrid}>
                 {STARTER_CARDS.map((card) => (
                   <Pressable
@@ -591,26 +682,24 @@ export default function MobileAiScreen() {
                       end={{ x: 1, y: 1 }}
                       style={styles.starterGradient}
                     >
-                      <Image
-                        source={card.logo}
-                        style={styles.starterLogoRaw}
-                        resizeMode="contain"
-                      />
-                      <Text
-                        style={[
-                          styles.starterTitle,
-                          { fontSize: rf(13.5), color: card.titleColor },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {card.title}
-                      </Text>
-                      <Text
-                        style={[styles.starterPrompt, { fontSize: rf(11.5), lineHeight: rf(15.5) }]}
-                        numberOfLines={2}
-                      >
-                        {card.prompt}
-                      </Text>
+                      <AestheticStarterIcon kind={card.id} color={card.iconColor} />
+                      <View style={{ gap: 2 }}>
+                        <Text
+                          style={[
+                            styles.starterTitle,
+                            { fontSize: rf(13), color: card.titleColor },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {card.title}
+                        </Text>
+                        <Text
+                          style={[styles.starterPrompt, { fontSize: rf(11), lineHeight: rf(15) }]}
+                          numberOfLines={2}
+                        >
+                          {card.prompt}
+                        </Text>
+                      </View>
                     </LinearGradient>
                   </Pressable>
                 ))}
@@ -1034,21 +1123,16 @@ const styles = StyleSheet.create({
   },
   starterGradient: {
     padding: 13,
-    gap: 6,
-    minHeight: 118,
+    gap: 10,
+    minHeight: 112,
     justifyContent: 'space-between',
   },
-  starterLogoRaw: {
-    width: 34,
-    height: 26,
-    alignSelf: 'flex-start',
-  },
   starterTitle: {
-    fontFamily: 'Manrope_800ExtraBold',
+    fontFamily: 'Manrope_700Bold',
     letterSpacing: -0.2,
   },
   starterPrompt: {
-    color: '#475569',
+    color: '#64748B',
     fontFamily: 'Manrope_500Medium',
   },
   cardPressed: {

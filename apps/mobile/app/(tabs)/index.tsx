@@ -400,8 +400,12 @@ export default function MobileHomeScreen() {
           <View style={styles.sectionBlock}>
             <View style={styles.sectionRow}>
               <Text style={[styles.sectionTitle, { fontSize: rf(15.5) }]}>Now Showing</Text>
-              <Pressable onPress={() => openCategory('entertainment')}>
-                <Text style={[styles.seeAll, { color: '#B81D6B' }]}>All shows →</Text>
+              <Pressable
+                onPress={() => openCategory('entertainment')}
+                style={styles.seeAllBtn}
+              >
+                <Text style={[styles.seeAll, { color: '#B81D6B' }]}>All shows</Text>
+                <Ionicons name="chevron-forward" size={13} color="#B81D6B" />
               </Pressable>
             </View>
             <ScrollView
@@ -464,8 +468,12 @@ export default function MobileHomeScreen() {
           <View style={styles.sectionBlock}>
             <View style={styles.sectionRow}>
               <Text style={[styles.sectionTitle, { fontSize: rf(15.5) }]}>Flights from {place.airportCode}</Text>
-              <Pressable onPress={() => openCategory('travel_flight')}>
-                <Text style={[styles.seeAll, { color: '#0369A1' }]}>Compare →</Text>
+              <Pressable
+                onPress={() => openCategory('travel_flight')}
+                style={styles.seeAllBtn}
+              >
+                <Text style={[styles.seeAll, { color: '#0369A1' }]}>Compare</Text>
+                <Ionicons name="chevron-forward" size={13} color="#0369A1" />
               </Pressable>
             </View>
             <ScrollView
@@ -558,8 +566,12 @@ export default function MobileHomeScreen() {
           <View style={styles.sectionBlock}>
             <View style={styles.sectionRow}>
               <Text style={[styles.sectionTitle, { fontSize: rf(15.5) }]}>Top restaurants in {city}</Text>
-              <Pressable onPress={() => openCategory('food')}>
-                <Text style={styles.seeAll}>Explore →</Text>
+              <Pressable
+                onPress={() => openCategory('food')}
+                style={styles.seeAllBtn}
+              >
+                <Text style={styles.seeAll}>Explore</Text>
+                <Ionicons name="chevron-forward" size={13} color="#0D8D5C" />
               </Pressable>
             </View>
 
@@ -716,6 +728,7 @@ const styles = StyleSheet.create({
   fullBleedScroll: { marginHorizontal: -16 },
   sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sectionTitle: { fontSize: 16, fontFamily: 'Manrope_800ExtraBold', color: '#111418', letterSpacing: -0.25 },
+  seeAllBtn: { flexDirection: 'row', alignItems: 'center', gap: 1 },
   seeAll: { fontSize: 12, fontFamily: 'Manrope_700Bold', color: '#0D8D5C' },
 
   plateRow: { gap: 14, paddingHorizontal: 16, paddingVertical: 2 },

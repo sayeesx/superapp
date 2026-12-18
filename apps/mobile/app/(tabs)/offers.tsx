@@ -197,25 +197,6 @@ export default function MobileOffersScreen() {
               Verified promo codes across flights, December IMAX movies, food &amp; express baskets
             </Text>
           </Reanimated.View>
-
-          {/* Highlight Banner Inside Smooth Gradient */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Explore Sutra Flight Saver Offer"
-            onPress={() => openOfferCategory('travel_flight')}
-            style={({ pressed }) => [styles.featuredDealCard, pressed && { opacity: 0.94 }]}
-          >
-            <View style={styles.featuredLeft}>
-              <Text style={styles.featuredEyebrow}>DOMESTIC FLIGHTS</Text>
-              <Text style={styles.featuredTitle}>Flat ₹350 off Domestic Flights</Text>
-              <Text style={styles.featuredSub}>
-                Use code SUTRAFLY on IndiGo, Air India &amp; Akasa Air
-              </Text>
-            </View>
-            <View style={styles.featuredArrow}>
-              <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
-            </View>
-          </Pressable>
         </LinearGradient>
 
         <View style={[styles.content, { paddingHorizontal: gutter }]}>
@@ -309,7 +290,8 @@ export default function MobileOffersScreen() {
                     onPress={() => openOfferCategory(offer.categoryCode)}
                     style={({ pressed }) => [styles.useOfferBtn, pressed && { opacity: 0.88 }]}
                   >
-                    <Text style={styles.useOfferText}>Use Offer →</Text>
+                    <Text style={styles.useOfferText}>Use Offer</Text>
+                    <Ionicons name="chevron-forward" size={13} color="#FFFFFF" />
                   </Pressable>
                 </View>
               </LinearGradient>
@@ -332,35 +314,12 @@ const styles = StyleSheet.create({
     height: 424,
     backgroundColor: '#4A1403',
   },
-  heroGrad: { paddingHorizontal: 16, paddingBottom: 18, gap: 14 },
+  heroGrad: { paddingHorizontal: 16, paddingBottom: 24, gap: 10 },
   headerInner: { gap: 4 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   eyebrow: { color: '#FED7AA', fontSize: 10, fontFamily: 'Manrope_800ExtraBold', letterSpacing: 1 },
   heroTitle: { color: '#FFFFFF', fontSize: 25, fontFamily: 'Manrope_800ExtraBold', letterSpacing: -0.4 },
   heroSub: { color: 'rgba(255,255,255,0.86)', fontSize: 12.5, fontFamily: 'Manrope_500Medium', marginTop: 2 },
-
-  featuredDealCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: '#111418',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
-    padding: 15,
-  },
-  featuredLeft: { flex: 1, gap: 3 },
-  featuredEyebrow: { color: '#FED7AA', fontSize: 9.5, fontFamily: 'Manrope_800ExtraBold', letterSpacing: 0.8 },
-  featuredTitle: { color: '#FFFFFF', fontSize: 15.5, fontFamily: 'Manrope_800ExtraBold' },
-  featuredSub: { color: '#CBD5E1', fontSize: 11.5, fontFamily: 'Manrope_500Medium' },
-  featuredArrow: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 
   content: { paddingHorizontal: 16, gap: 13 },
   fullBleed: { marginHorizontal: -16 },
@@ -435,9 +394,12 @@ const styles = StyleSheet.create({
   codeText: { fontSize: 11.5, fontFamily: 'Manrope_800ExtraBold', color: '#1E293B', letterSpacing: 0.4 },
   codeTextApplied: { color: '#047857' },
   useOfferBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
     backgroundColor: '#111418',
     borderRadius: 10,
-    paddingHorizontal: 14,
+    paddingHorizontal: 13,
     paddingVertical: 8,
   },
   useOfferText: { color: '#FFFFFF', fontSize: 12, fontFamily: 'Manrope_800ExtraBold' },
