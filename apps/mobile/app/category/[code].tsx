@@ -24,7 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatInrFromMinor, radii } from '@sutra/design-system';
 import type { QuoteItemView } from '@sutra/contracts';
 import { mobileApiRequest } from '../../src/lib/api';
-import { CATEGORY_3D_ICONS, FEATURED_KITCHENS, FOOD_CRAVINGS, HOTEL_HERO_IMAGES } from '../../src/lib/media';
+import { BRAND_LOGOS, CATEGORY_3D_ICONS, FEATURED_KITCHENS, FOOD_CRAVINGS, getCompanyLogo, HOTEL_HERO_IMAGES } from '../../src/lib/media';
 import { useSessionStore } from '../../src/store/session.store';
 import { PrimaryButton } from '../../src/components/MobilePrimitives';
 import { SutraLottie } from '../../src/components/SutraLottie';
@@ -561,7 +561,12 @@ function StandardCategoryScreen({ categoryCode }: { categoryCode: string }) {
                   return (
                     <View key={q.id} style={styles.modernCard}>
                       <View style={styles.rowBetween}>
-                        <Text style={styles.providerLabel}>{q.providerName}</Text>
+                        <View style={styles.providerLogoRow}>
+                          <View style={styles.providerLogoFrame}>
+                            <Image source={BRAND_LOGOS.redbus} style={styles.providerLogoImg} resizeMode="contain" />
+                          </View>
+                          <Text style={styles.providerLabel}>{q.providerName}</Text>
+                        </View>
                         <Text style={styles.seatsLeftMeta}>{seatsLeft} berths left</Text>
                       </View>
 
@@ -761,7 +766,16 @@ function StandardCategoryScreen({ categoryCode }: { categoryCode: string }) {
                   return (
                     <View key={q.id} style={styles.modernCard}>
                       <View style={styles.rowBetween}>
-                        <Text style={styles.providerLabel}>{q.providerName}</Text>
+                        <View style={styles.providerLogoRow}>
+                          <View style={styles.providerLogoFrame}>
+                            <Image
+                              source={getCompanyLogo(q.providerName)}
+                              style={styles.providerLogoImg}
+                              resizeMode="contain"
+                            />
+                          </View>
+                          <Text style={styles.providerLabel}>{q.providerName}</Text>
+                        </View>
                         <Text style={styles.price}>
                           {isExternal ? 'Live on partner' : formatInrFromMinor(q.amountMinor, q.currency)}
                         </Text>
@@ -900,8 +914,14 @@ function StandardCategoryScreen({ categoryCode }: { categoryCode: string }) {
                     style={[styles.modernCard, active && styles.cardSelected]}
                   >
                     <View style={styles.rowBetween}>
-                      <View style={styles.metroLineBadge}>
-                        <MaterialCommunityIcons name="subway-variant" size={13} color="#065F46" />
+                      <View style={styles.metroLogoLine}>
+                        <View style={styles.metroLogoFrame}>
+                          <Image
+                            source={r.line.toLowerCase().includes('water') ? BRAND_LOGOS.watermetro : BRAND_LOGOS.kochimetro}
+                            style={styles.providerLogoImg}
+                            resizeMode="contain"
+                          />
+                        </View>
                         <Text style={styles.metroLineText}>{r.line}</Text>
                       </View>
                       <Text style={styles.price}>{formatInrFromMinor(r.fareMinor)}</Text>
@@ -1118,7 +1138,32 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   cardTitle: { fontSize: 15.5, fontFamily: 'Manrope_800ExtraBold', color: '#111418', flexShrink: 1 },
   cardSub: { fontSize: 12.5, color: '#47505E', fontFamily: 'Manrope_500Medium' },
-  providerLabel: { fontSize: 12, fontFamily: 'Manrope_600SemiBold', color: '#646E7D' },
+  providerLabel: { fontSize: 12, fontFamily: 'Manrope_600SemiBold', color: '#646E7D', flexShrink: 1 },
+  providerLogoRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
+  providerLogoFrame: {
+    width: 38,
+    height: 28,
+    borderRadius: 7,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E8ED',
+    padding: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  providerLogoImg: { width: '100%', height: '100%' },
+  metroLogoLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  metroLogoFrame: {
+    width: 44,
+    height: 28,
+    borderRadius: 7,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E8ED',
+    padding: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   price: { fontSize: 19, fontFamily: 'Manrope_800ExtraBold', color: '#111418', fontVariant: ['tabular-nums'] },
   priceHint: { fontSize: 10.5, fontFamily: 'Manrope_500Medium', color: '#646E7D' },
 

@@ -28,7 +28,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { formatInrFromMinor, radii } from '@sutra/design-system';
 import type { QuoteItemView } from '@sutra/contracts';
 import { mobileApiRequest } from '../lib/api';
-import { CATEGORY_3D_ICONS, getAirlineTailAsset } from '../lib/media';
+import { AIRPORT_LOGOS, CATEGORY_3D_ICONS, getAirlineTailAsset } from '../lib/media';
 import { useSessionStore } from '../store/session.store';
 import { BookingSuccessModal, type TicketPassPayload } from '../components/BookingSuccessModal';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../lib/haptics';
@@ -1000,11 +1000,19 @@ export function FlightsScreen() {
                   pressed && { backgroundColor: '#EFF6FF' },
                 ]}
               >
-                <View style={styles.airportCodeBadge}>
-                  <Text style={styles.airportCodeBadgeText}>{ap.code}</Text>
+                <View style={styles.airportLogoFrame}>
+                  <Image
+                    source={AIRPORT_LOGOS[ap.code]!}
+                    style={styles.airportLogoImg}
+                    resizeMode="contain"
+                    accessibilityLabel={`${ap.airport} logo`}
+                  />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.airportItemCity}>{ap.city}</Text>
+                  <View style={styles.airportItemTop}>
+                    <Text style={styles.airportItemCity}>{ap.city}</Text>
+                    <Text style={styles.airportCodeInline}>{ap.code}</Text>
+                  </View>
                   <Text style={styles.airportItemName}>{ap.airport}</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
@@ -1588,15 +1596,20 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
     backgroundColor: '#FFFFFF',
   },
-  airportCodeBadge: {
-    width: 48,
-    height: 40,
+  airportLogoFrame: {
+    width: 54,
+    height: 44,
     borderRadius: 10,
-    backgroundColor: '#E0F2FE',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
+    padding: 4,
   },
-  airportCodeBadgeText: { fontSize: 14, fontFamily: 'Manrope_800ExtraBold', color: '#0369A1' },
+  airportLogoImg: { width: '100%', height: '100%' },
+  airportItemTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  airportCodeInline: { fontSize: 12, fontFamily: 'Manrope_800ExtraBold', color: '#0369A1' },
   airportItemCity: { fontSize: 14.5, fontFamily: 'Manrope_800ExtraBold', color: '#0F172A' },
   airportItemName: { fontSize: 11.5, fontFamily: 'Manrope_500Medium', color: '#64748B' },
 

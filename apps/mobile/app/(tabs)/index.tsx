@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import {
   Image,
   ImageBackground,
+  type ImageSourcePropType,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -22,16 +23,18 @@ import Reanimated, {
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { formatInrFromMinor, spacing } from '@sutra/design-system';
 import { MOBILE_API_BASE, mobileApiRequest } from '../../src/lib/api';
 import {
+  BRAND_LOGOS,
   CATEGORY_3D_ICONS,
   FEATURED_KITCHENS,
   FEATURED_MOVIES,
   FOOD_CRAVINGS,
   getAirlineTailAsset,
+  SECTION_AD_BANNERS,
 } from '../../src/lib/media';
 import { useSessionStore } from '../../src/store/session.store';
 import { PrimaryButton } from '../../src/components/MobilePrimitives';
@@ -44,7 +47,8 @@ import {
   useAnimatedTabProgress,
   type TopCategoryTab,
 } from '../../src/components/SwiggyHeaderBar';
-import { SutraLottie, type SutraLottieName } from '../../src/components/SutraLottie';
+import { HomeAdBannerCarousel } from '../../src/components/HomeAdBannerCarousel';
+import { SutraLottie } from '../../src/components/SutraLottie';
 import { triggerImpactHaptic } from '../../src/lib/haptics';
 
 interface HomeData {
@@ -64,7 +68,7 @@ const CITY_THEMES: Record<
       id: string;
       name: string;
       sub: string;
-      icon: keyof typeof MaterialCommunityIcons.glyphMap;
+      logo: ImageSourcePropType;
     }>;
   }
 > = {
@@ -75,8 +79,8 @@ const CITY_THEMES: Record<
     accentBg: '#E6FAF0',
     accentText: '#007032',
     landmarks: [
-      { id: 'cok', name: 'Cochin International Airport', sub: 'Nedumbassery • 28 min', icon: 'airplane-takeoff' },
-      { id: 'lulu', name: 'LuLu International Mall', sub: 'Edappally • 14 min', icon: 'shopping-outline' },
+      { id: 'cok', name: 'Cochin International Airport', sub: 'Nedumbassery • 28 min', logo: BRAND_LOGOS.cial },
+      { id: 'lulu', name: 'LuLu International Mall', sub: 'Edappally • 14 min', logo: BRAND_LOGOS.lulu },
     ],
   },
   Bengaluru: {
@@ -86,8 +90,8 @@ const CITY_THEMES: Record<
     accentBg: '#EEF2FF',
     accentText: '#3730A3',
     landmarks: [
-      { id: 'blr', name: 'Kempegowda International Airport', sub: 'Devanahalli • 48 min', icon: 'airplane-takeoff' },
-      { id: 'kora', name: 'Koramangala 5th Block', sub: 'Tech & Dining • 18 min', icon: 'coffee-outline' },
+      { id: 'blr', name: 'Kempegowda International Airport', sub: 'Devanahalli • 48 min', logo: BRAND_LOGOS.blr },
+      { id: 'phoenix-blr', name: 'Phoenix Marketcity', sub: 'Whitefield • 24 min', logo: BRAND_LOGOS.phoenix },
     ],
   },
   Kozhikode: {
@@ -97,19 +101,19 @@ const CITY_THEMES: Record<
     accentBg: '#FFF3EB',
     accentText: '#C2410C',
     landmarks: [
-      { id: 'ccj', name: 'Calicut International Airport', sub: 'Karipur • 38 min', icon: 'airplane-takeoff' },
-      { id: 'hilite', name: 'HiLITE Mall', sub: 'Thondayad Bypass • 15 min', icon: 'shopping-outline' },
+      { id: 'ccj', name: 'Calicut International Airport', sub: 'Karipur • 38 min', logo: BRAND_LOGOS.aai },
+      { id: 'hilite', name: 'HiLITE Mall', sub: 'Thondayad Bypass • 15 min', logo: BRAND_LOGOS.hilite },
     ],
   },
   Mumbai: {
     area: 'Bandra West, Pali Hill',
     airportCode: 'BOM',
-    tagline: 'Kaali-Peeli & Cabs • Local Trains • Late-Night Food',
+    tagline: 'Airport Cabs • Local Trains • Late-Night Food',
     accentBg: '#FEF5E6',
     accentText: '#9A3412',
     landmarks: [
-      { id: 'bom', name: 'Chhatrapati Shivaji Airport T2', sub: 'Andheri East • 24 min', icon: 'airplane-takeoff' },
-      { id: 'bkc', name: 'Bandra Kurla Complex (BKC)', sub: 'Business District • 16 min', icon: 'office-building-outline' },
+      { id: 'bom', name: 'Chhatrapati Shivaji Airport T2', sub: 'Andheri East • 24 min', logo: BRAND_LOGOS.csmia },
+      { id: 'phoenix-bom', name: 'Phoenix Palladium', sub: 'Lower Parel • 22 min', logo: BRAND_LOGOS.phoenix },
     ],
   },
   'Delhi NCR': {
@@ -119,8 +123,8 @@ const CITY_THEMES: Record<
     accentBg: '#FDF2F8',
     accentText: '#9D174D',
     landmarks: [
-      { id: 'del', name: 'Indira Gandhi International T3', sub: 'Aerocity • 32 min', icon: 'airplane-takeoff' },
-      { id: 'cyber', name: 'DLF CyberHub', sub: 'Gurugram • 40 min', icon: 'office-building-outline' },
+      { id: 'del', name: 'Indira Gandhi International T3', sub: 'Aerocity • 32 min', logo: BRAND_LOGOS.dial },
+      { id: 'cyber', name: 'DLF CyberHub', sub: 'Gurugram • 40 min', logo: BRAND_LOGOS.dlf },
     ],
   },
   Chennai: {
@@ -130,8 +134,8 @@ const CITY_THEMES: Record<
     accentBg: '#ECFDF5',
     accentText: '#065F46',
     landmarks: [
-      { id: 'maa', name: 'Chennai International Airport', sub: 'Meenambakkam • 26 min', icon: 'airplane-takeoff' },
-      { id: 'tnagar', name: 'T. Nagar Pondy Bazaar', sub: 'Shopping Hub • 19 min', icon: 'shopping-outline' },
+      { id: 'maa', name: 'Chennai International Airport', sub: 'Meenambakkam • 26 min', logo: BRAND_LOGOS.aai },
+      { id: 'phoenix-maa', name: 'Phoenix Marketcity', sub: 'Velachery • 28 min', logo: BRAND_LOGOS.phoenix },
     ],
   },
 };
@@ -148,66 +152,6 @@ const CAREEM_GRID_ITEMS = [
   { code: 'travel_bus', label: 'Bus' },
   { code: 'public_transit', label: 'Metro' },
 ];
-
-const LOTTIE_EXPRESS_BANNERS: Record<
-  TopCategoryTab['key'],
-  {
-    lottie: SutraLottieName;
-    eyebrow: string;
-    title: string;
-    subtitle: string;
-    ctaLabel: string;
-    targetCode: string;
-    grad: readonly [string, string];
-    pillBg: string;
-    pillText: string;
-  }
-> = {
-  shopping: {
-    lottie: 'deliveryRider',
-    eyebrow: 'SUTRA EXPRESS',
-    title: 'Groceries at your door in 8 mins',
-    subtitle: 'Fresh produce, dairy & daily essentials dispatched locally',
-    ctaLabel: 'Shop Now',
-    targetCode: 'shopping',
-    grad: ['#ECFDF5', '#D1FAE5'],
-    pillBg: '#047857',
-    pillText: '#FFFFFF',
-  },
-  food: {
-    lottie: 'deliveryRider',
-    eyebrow: 'HOT KITCHEN DISPATCH',
-    title: 'Zero delivery fee on first 3 orders',
-    subtitle: 'Top Malabar, South Indian & street food kitchens near you',
-    ctaLabel: 'Order Food',
-    targetCode: 'food',
-    grad: ['#FFF7ED', '#FFEDD5'],
-    pillBg: '#EA580C',
-    pillText: '#FFFFFF',
-  },
-  entertainment: {
-    lottie: 'cinemaReel',
-    eyebrow: 'CINEMA TICKETS',
-    title: 'IMAX & Dolby Atmos seats live tonight',
-    subtitle: 'Pick exact recliner seats & add popcorn combos in 1 tap',
-    ctaLabel: 'Pick Seats',
-    targetCode: 'entertainment',
-    grad: ['#1E102B', '#3B0726'],
-    pillBg: '#EC4899',
-    pillText: '#FFFFFF',
-  },
-  mobility: {
-    lottie: 'ridesAuto',
-    eyebrow: 'AUTOS & AIRPORT CABS',
-    title: 'Zero-surge ONDC Autos & Airport Sedans',
-    subtitle: 'Upfront fares, verified drivers & instant Ride PIN',
-    ctaLabel: 'Book Ride',
-    targetCode: 'mobility',
-    grad: ['#0F172A', '#1E293B'],
-    pillBg: '#10B981',
-    pillText: '#042E1D',
-  },
-};
 
 const QUICK_FLIGHT_DEALS = [
   { id: 'f1', from: 'COK', to: 'BLR', cityTo: 'Bengaluru', duration: '1h 10m', stops: 'Non-stop', priceMinor: 349100, airline: 'Akasa Air' },
@@ -231,8 +175,7 @@ export default function MobileHomeScreen() {
 
   const place = CITY_THEMES[city] || CITY_THEMES['Kochi']!;
   const currentTab = TOP_HEADER_TABS.find((t) => t.key === activeHeaderTab) || TOP_HEADER_TABS[1]!;
-  const expressBanner = LOTTIE_EXPRESS_BANNERS[activeHeaderTab];
-  const isDarkBanner = activeHeaderTab === 'entertainment' || activeHeaderTab === 'mobility';
+  const sectionAds = SECTION_AD_BANNERS[activeHeaderTab] || SECTION_AD_BANNERS.shopping;
 
   const scrollY = useSharedValue(0);
   const prevScrollY = useSharedValue(0);
@@ -401,58 +344,12 @@ export default function MobileHomeScreen() {
             </View>
           )}
 
-          {/* 3. Swiggy-Style 3D Animated Express Spotlight Card */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={expressBanner.title}
-            onPress={() => openCategory(expressBanner.targetCode)}
-            style={({ pressed }) => [styles.lottieBannerOuter, pressed && styles.pressed]}
-          >
-            <LinearGradient
-              colors={expressBanner.grad}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.lottieBanner}
-            >
-              <View style={styles.lottieBannerLeft}>
-                <Text
-                  style={[
-                    styles.lottieEyebrow,
-                    { color: isDarkBanner ? 'rgba(255,255,255,0.75)' : currentTab.accentText },
-                  ]}
-                >
-                  {expressBanner.eyebrow}
-                </Text>
-                <Text
-                  style={[
-                    styles.lottieTitle,
-                    { color: isDarkBanner ? '#FFFFFF' : '#111418' },
-                  ]}
-                  numberOfLines={2}
-                >
-                  {expressBanner.title}
-                </Text>
-                <Text
-                  style={[
-                    styles.lottieSub,
-                    { color: isDarkBanner ? 'rgba(255,255,255,0.78)' : '#47505E' },
-                  ]}
-                  numberOfLines={2}
-                >
-                  {expressBanner.subtitle}
-                </Text>
-                <View style={[styles.lottieCta, { backgroundColor: expressBanner.pillBg }]}>
-                  <Text style={[styles.lottieCtaText, { color: expressBanner.pillText }]}>
-                    {expressBanner.ctaLabel}
-                  </Text>
-                  <Ionicons name="arrow-forward" size={13} color={expressBanner.pillText} />
-                </View>
-              </View>
-              <View style={styles.lottieArtWrap}>
-                <SutraLottie name={expressBanner.lottie} width={118} height={100} loop autoPlay />
-              </View>
-            </LinearGradient>
-          </Pressable>
+          {/* 3. Swiggy-Style Smooth Glossy Ad Banner Carousel (Zero Buttons, 3 Ads per Section) */}
+          <HomeAdBannerCarousel
+            sectionKey={activeHeaderTab}
+            banners={sectionAds}
+            onPressBanner={(banner) => openCategory(banner.targetCode)}
+          />
 
           {/* 4. Swiggy "What's on your mind?" */}
           <View style={styles.sectionBlock}>
@@ -584,10 +481,9 @@ export default function MobileHomeScreen() {
             </ScrollView>
           </View>
 
-          {/* 7. Place-Themed Saved Destinations */}
+          {/* 7. Place-Themed Saved Destinations with Official Airport & Mall Logos */}
           <View style={styles.savedCard}>
             <View style={[styles.placeHeaderStrip, { backgroundColor: place.accentBg }]}>
-              <MaterialCommunityIcons name="map-marker-radius" size={14} color={place.accentText} />
               <Text style={[styles.placeHeaderText, { color: place.accentText }]} numberOfLines={1}>
                 {city}: {place.tagline}
               </Text>
@@ -602,8 +498,13 @@ export default function MobileHomeScreen() {
                   pressed && { backgroundColor: '#F1F5F9' },
                 ]}
               >
-                <View style={styles.savedIconCircle}>
-                  <MaterialCommunityIcons name={dest.icon} size={16} color="#042E1D" />
+                <View style={styles.savedLogoFrame}>
+                  <Image
+                    source={dest.logo}
+                    style={styles.savedLogoImg}
+                    resizeMode="contain"
+                    accessibilityLabel={`${dest.name} logo`}
+                  />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.savedTitle}>{dest.name}</Text>
@@ -838,16 +739,18 @@ const styles = StyleSheet.create({
   placeHeaderStrip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 13, paddingVertical: 8 },
   placeHeaderText: { fontSize: 11, fontFamily: 'Manrope_700Bold', flex: 1 },
   savedRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 13, paddingVertical: 12, gap: 10 },
-  savedIconCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+  savedLogoFrame: {
+    width: 48,
+    height: 36,
+    borderRadius: 10,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#ECEEF2',
+    borderColor: '#E5E8ED',
+    padding: 4,
   },
+  savedLogoImg: { width: '100%', height: '100%' },
   savedTitle: { fontSize: 13.5, fontFamily: 'Manrope_700Bold', color: '#111418' },
   savedSub: { fontSize: 11.5, fontFamily: 'Manrope_400Regular', color: '#646E7D', marginTop: 1 },
   rideNowChip: { backgroundColor: '#111418', borderRadius: 99, paddingHorizontal: 11, paddingVertical: 5 },

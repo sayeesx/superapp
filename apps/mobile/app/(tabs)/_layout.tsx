@@ -4,18 +4,12 @@ import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@sutra/design-system';
-import { SutraLottie } from '../../src/components/SutraLottie';
+import { LivingMuseCharacter } from '../../src/components/LivingMuseCharacter';
 
 function AiNavbarButton({ focused }: { focused: boolean }) {
   return (
-    <View style={[styles.aiOrbWrap, focused && styles.aiOrbWrapFocused]}>
-      <SutraLottie
-        name="aiOrb"
-        size={34}
-        loop
-        autoPlay
-        speed={1}
-      />
+    <View style={[styles.aiMuseWrap, focused && styles.aiMuseWrapFocused]}>
+      <LivingMuseCharacter size={38} variant="navbar" focused={focused} />
     </View>
   );
 }
@@ -33,16 +27,18 @@ export default function TabLayout() {
           backgroundColor: '#FFFFFF',
           borderTopColor: '#ECEEF2',
           borderTopWidth: 1,
-          height: 66 + bottomInset,
+          height: 68 + bottomInset,
           paddingTop: 5,
           paddingBottom: bottomInset,
           elevation: 0,
+          overflow: 'visible',
         },
         tabBarIconStyle: {
-          width: 34,
-          height: 34,
+          width: 44,
+          height: 36,
           justifyContent: 'center',
           alignItems: 'center',
+          overflow: 'visible',
         },
         tabBarLabelStyle: {
           fontSize: 11,
@@ -130,14 +126,15 @@ export default function TabLayout() {
 }
 
 const styles = StyleSheet.create({
-  aiOrbWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+  aiMuseWrap: {
+    width: 40,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'visible',
   },
-  aiOrbWrapFocused: {
-    backgroundColor: 'rgba(79, 70, 229, 0.12)',
+  aiMuseWrapFocused: {
+    backgroundColor: 'rgba(79, 70, 229, 0.1)',
   },
 });

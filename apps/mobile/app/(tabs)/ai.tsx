@@ -19,7 +19,7 @@ import { formatInrFromMinor, radii } from '@sutra/design-system';
 import { mobileApiRequest } from '../../src/lib/api';
 import { FEATURED_KITCHENS, FEATURED_MOVIES } from '../../src/lib/media';
 import { useSessionStore } from '../../src/store/session.store';
-import { SutraLottie } from '../../src/components/SutraLottie';
+import { LivingMuseCharacter } from '../../src/components/LivingMuseCharacter';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../../src/lib/haptics';
 
 interface AiActionCard {
@@ -286,7 +286,7 @@ export default function MobileAiScreen() {
                 Ask once to compare flights, movies, rides &amp; food in {city}
               </Text>
             </View>
-            <SutraLottie name="aiOrb" size={76} loop autoPlay speed={0.95} />
+            <LivingMuseCharacter size={84} variant="hero" />
           </View>
 
           {/* Quick Smart Prompts */}

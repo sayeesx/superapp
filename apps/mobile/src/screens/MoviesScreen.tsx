@@ -25,7 +25,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatInrFromMinor, radii } from '@sutra/design-system';
 import type { QuoteItemView } from '@sutra/contracts';
-import { FEATURED_MOVIES, type MovieCatalogItem } from '../lib/media';
+import { BRAND_LOGOS, FEATURED_MOVIES, getCompanyLogo, type MovieCatalogItem } from '../lib/media';
 import { mobileApiRequest } from '../lib/api';
 import { useSessionStore } from '../store/session.store';
 import { BookingSuccessModal, type TicketPassPayload } from '../components/BookingSuccessModal';
@@ -569,13 +569,19 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
             {activeMovie.cinemas.map((cinema) => (
               <View key={cinema.id} style={styles.cinemaCard}>
                 <View style={styles.cinemaHeader}>
-                  <View style={{ flex: 1, gap: 4 }}>
+                  <View style={styles.cinemaLogoBox}>
+                    <Image
+                      source={getCompanyLogo(cinema.name)}
+                      style={styles.cinemaLogoImg}
+                      resizeMode="contain"
+                    />
+                  </View>
+                  <View style={{ flex: 1, gap: 3 }}>
                     <Text style={styles.cinemaName}>{cinema.name}</Text>
                     <Text style={styles.cinemaMetaLine}>
                       {cinema.distance} • {cinema.amenities.join(' • ')}
                     </Text>
                   </View>
-                  <Ionicons name="information-circle-outline" size={18} color="#64748B" />
                 </View>
 
                 <View style={styles.slotsGrid}>
@@ -624,7 +630,7 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
             ))}
           </View>
 
-          {/* Clean External Box Office Partner Row */}
+          {/* Clean External Box Office Partner Row with Official BookMyShow Logo */}
           {externalHandoffs.map((ext) => (
             <Pressable
               key={ext.id}
@@ -634,6 +640,13 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
               }}
               style={({ pressed }) => [styles.handoffRowCard, pressed && { opacity: 0.88 }]}
             >
+              <View style={styles.handoffLogoBox}>
+                <Image
+                  source={BRAND_LOGOS.bookmyshow}
+                  style={styles.cinemaLogoImg}
+                  resizeMode="contain"
+                />
+              </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={styles.handoffTitle}>{ext.providerName}</Text>
                 <Text style={styles.handoffSub} numberOfLines={1}>
@@ -1064,7 +1077,28 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 12,
   },
-  cinemaHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
+  cinemaHeader: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  cinemaLogoBox: {
+    width: 48,
+    height: 36,
+    borderRadius: 9,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 5,
+    paddingVertical: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  handoffLogoBox: {
+    width: 58,
+    height: 34,
+    borderRadius: 9,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cinemaLogoImg: { width: '100%', height: '100%' },
   cinemaName: { color: '#FFFFFF', fontSize: 15, fontFamily: 'Manrope_800ExtraBold', letterSpacing: -0.15 },
   cinemaMetaLine: { color: '#8490A3', fontSize: 11.5, fontFamily: 'Manrope_500Medium' },
 

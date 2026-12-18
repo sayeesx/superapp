@@ -26,6 +26,164 @@ export const AIRLINE_TAIL_ICONS: Record<'6E' | 'AI' | 'QP' | 'IX' | 'SG', ImageS
   SG: require('../../assets/images/tail-spicejet.png'),
 };
 
+/**
+ * Official downloaded company, airport, mall, cinema, and transit brand logos.
+ */
+export const BRAND_LOGOS = {
+  cial: require('../../assets/logos/logo-cial.png') as ImageSourcePropType,
+  lulu: require('../../assets/logos/logo-lulu.png') as ImageSourcePropType,
+  blr: require('../../assets/logos/logo-blr.png') as ImageSourcePropType,
+  csmia: require('../../assets/logos/logo-csmia.png') as ImageSourcePropType,
+  dial: require('../../assets/logos/logo-dial.png') as ImageSourcePropType,
+  aai: require('../../assets/logos/logo-aai.png') as ImageSourcePropType,
+  hyd: require('../../assets/logos/logo-hyd.png') as ImageSourcePropType,
+  goi: require('../../assets/logos/logo-goi.png') as ImageSourcePropType,
+  hilite: require('../../assets/logos/logo-hilite.png') as ImageSourcePropType,
+  dlf: require('../../assets/logos/logo-dlf.png') as ImageSourcePropType,
+  phoenix: require('../../assets/logos/logo-phoenix.png') as ImageSourcePropType,
+  infopark: require('../../assets/logos/logo-infopark.png') as ImageSourcePropType,
+  pvr: require('../../assets/logos/logo-pvr.png') as ImageSourcePropType,
+  cinepolis: require('../../assets/logos/logo-cinepolis.png') as ImageSourcePropType,
+  bookmyshow: require('../../assets/logos/logo-bookmyshow.png') as ImageSourcePropType,
+  kochimetro: require('../../assets/logos/logo-kochimetro.png') as ImageSourcePropType,
+  watermetro: require('../../assets/logos/logo-watermetro.png') as ImageSourcePropType,
+  irctc: require('../../assets/logos/logo-irctc.png') as ImageSourcePropType,
+  uber: require('../../assets/logos/logo-uber.png') as ImageSourcePropType,
+  ola: require('../../assets/logos/logo-ola.png') as ImageSourcePropType,
+  ondc: require('../../assets/logos/logo-ondc.png') as ImageSourcePropType,
+  redbus: require('../../assets/logos/logo-redbus.png') as ImageSourcePropType,
+  swiggy: require('../../assets/logos/logo-swiggy.png') as ImageSourcePropType,
+  indigo: require('../../assets/logos/logo-indigo.png') as ImageSourcePropType,
+  taj: require('../../assets/logos/logo-taj.png') as ImageSourcePropType,
+} as const;
+
+export const AIRPORT_LOGOS: Record<string, ImageSourcePropType> = {
+  COK: BRAND_LOGOS.cial,
+  BLR: BRAND_LOGOS.blr,
+  BOM: BRAND_LOGOS.csmia,
+  DEL: BRAND_LOGOS.dial,
+  HYD: BRAND_LOGOS.hyd,
+  MAA: BRAND_LOGOS.aai,
+  GOI: BRAND_LOGOS.goi,
+  CCJ: BRAND_LOGOS.aai,
+};
+
+export function getCompanyLogo(nameOrCode: string): ImageSourcePropType {
+  const upper = nameOrCode.toUpperCase();
+  if (upper.includes('EXPRESS') || upper.includes('IX-')) return AIRLINE_TAIL_ICONS.IX;
+  if (upper.includes('INDIGO') || upper.includes('6E')) return AIRLINE_TAIL_ICONS['6E'];
+  if (upper.includes('AIR INDIA') || upper.includes('AI-')) return AIRLINE_TAIL_ICONS.AI;
+  if (upper.includes('AKASA') || upper.includes('QP')) return AIRLINE_TAIL_ICONS.QP;
+  if (upper.includes('SPICEJET') || upper.includes('SG-')) return AIRLINE_TAIL_ICONS.SG;
+  if (upper.includes('PVR')) return BRAND_LOGOS.pvr;
+  if (upper.includes('CINEPOLIS') || upper.includes('CINÉPOLIS')) return BRAND_LOGOS.cinepolis;
+  if (upper.includes('BOOKMYSHOW') || upper.includes('CINEMA')) return BRAND_LOGOS.bookmyshow;
+  if (upper.includes('UBER')) return BRAND_LOGOS.uber;
+  if (upper.includes('OLA')) return BRAND_LOGOS.ola;
+  if (upper.includes('WATER METRO')) return BRAND_LOGOS.watermetro;
+  if (upper.includes('METRO') || upper.includes('TRANSIT') || upper.includes('KMRL')) return BRAND_LOGOS.kochimetro;
+  if (upper.includes('IRCTC') || upper.includes('RAIL') || upper.includes('TRAIN')) return BRAND_LOGOS.irctc;
+  if (upper.includes('BUS') || upper.includes('REDBUS') || upper.includes('COACH')) return BRAND_LOGOS.redbus;
+  if (upper.includes('SWIGGY') || upper.includes('FOOD') || upper.includes('KITCHEN')) return BRAND_LOGOS.swiggy;
+  if (upper.includes('HOTEL') || upper.includes('STAY') || upper.includes('TAJ')) return BRAND_LOGOS.taj;
+  if (upper.includes('LULU')) return BRAND_LOGOS.lulu;
+  if (upper.includes('COCHIN') || upper.includes('CIAL')) return BRAND_LOGOS.cial;
+  if (upper.includes('INFOPARK')) return BRAND_LOGOS.infopark;
+  return BRAND_LOGOS.ondc;
+}
+
+export const AI_MUSE_AVATAR = require('../../assets/images/ai-muse-wave.png') as ImageSourcePropType;
+
+export interface SectionAdBanner {
+  id: string;
+  label: string;
+  targetCode: string;
+  image: ImageSourcePropType;
+}
+
+export const SECTION_AD_BANNERS: Record<'shopping' | 'food' | 'entertainment' | 'mobility', SectionAdBanner[]> = {
+  shopping: [
+    {
+      id: 'ad-instamart-1',
+      label: 'Fresh Morning Picks — 8 Min Delivery',
+      targetCode: 'shopping',
+      image: require('../../assets/ads/ad-instamart-1.jpg') as ImageSourcePropType,
+    },
+    {
+      id: 'ad-instamart-2',
+      label: 'Snack & Sip Edit — Up to 40% Off',
+      targetCode: 'shopping',
+      image: require('../../assets/ads/ad-instamart-2.jpg') as ImageSourcePropType,
+    },
+    {
+      id: 'ad-instamart-3',
+      label: 'Festive Pantry Edit — 17 to 25 Dec',
+      targetCode: 'shopping',
+      image: require('../../assets/ads/ad-instamart-3.jpg') as ImageSourcePropType,
+    },
+  ],
+  food: [
+    {
+      id: 'ad-food-1',
+      label: 'Gourmet Kitchens Festive Feast',
+      targetCode: 'food',
+      image: require('../../assets/ads/ad-food-1.jpg') as ImageSourcePropType,
+    },
+    {
+      id: 'ad-food-2',
+      label: 'South Indian Classics — Free Delivery',
+      targetCode: 'food',
+      image: require('../../assets/ads/ad-food-2.jpg') as ImageSourcePropType,
+    },
+    {
+      id: 'ad-food-3',
+      label: 'Late Night Cravings — Flat ₹150 Off',
+      targetCode: 'food',
+      image: require('../../assets/ads/ad-food-3.jpg') as ImageSourcePropType,
+    },
+  ],
+  entertainment: [
+    {
+      id: 'ad-movies-1',
+      label: 'December Blockbusters — IMAX 3D & Dolby Atmos',
+      targetCode: 'entertainment',
+      image: require('../../assets/ads/ad-movies-1.jpg') as ImageSourcePropType,
+    },
+    {
+      id: 'ad-movies-2',
+      label: 'Malayalam Hits — Christmas 2026',
+      targetCode: 'entertainment',
+      image: require('../../assets/ads/ad-movies-2.jpg') as ImageSourcePropType,
+    },
+    {
+      id: 'ad-movies-3',
+      label: 'Recliner & Snacks — Save ₹150 on IMAX Combos',
+      targetCode: 'entertainment',
+      image: require('../../assets/ads/ad-movies-3.jpg') as ImageSourcePropType,
+    },
+  ],
+  mobility: [
+    {
+      id: 'ad-rides-1',
+      label: 'Airport Express — Zero Surge 3 Min Pickup',
+      targetCode: 'mobility',
+      image: require('../../assets/ads/ad-rides-1.jpg') as ImageSourcePropType,
+    },
+    {
+      id: 'ad-rides-2',
+      label: 'Everyday City Autos — Zero Surge Fares',
+      targetCode: 'mobility',
+      image: require('../../assets/ads/ad-rides-2.jpg') as ImageSourcePropType,
+    },
+    {
+      id: 'ad-rides-3',
+      label: 'Weekend Intercity — AC Sleeper Instant e-Ticket',
+      targetCode: 'travel_bus',
+      image: require('../../assets/ads/ad-rides-3.jpg') as ImageSourcePropType,
+    },
+  ],
+};
+
 export function getAirlineTailAsset(titleOrCode: string): ImageSourcePropType {
   const upper = titleOrCode.toUpperCase();
   if (upper.includes('EXPRESS') || upper.includes('IX-') || upper === 'IX') {

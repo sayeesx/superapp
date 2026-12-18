@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import Reanimated, {
   Extrapolation,
   interpolate,
@@ -11,8 +11,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@sutra/design-system';
+import { BRAND_LOGOS } from '../../src/lib/media';
 import { useSessionStore } from '../../src/store/session.store';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../../src/lib/haptics';
 
@@ -27,9 +28,7 @@ interface OfferItem {
   title: string;
   subtitle: string;
   validUntil: string;
-  accentBg: string;
-  accentText: string;
-  iconName: keyof typeof MaterialCommunityIcons.glyphMap;
+  logo: ImageSourcePropType;
 }
 
 const OFFER_FILTERS: OfferCategory[] = [
@@ -50,11 +49,9 @@ const OFFERS_CATALOG: OfferItem[] = [
     code: 'SUTRAFLY',
     badge: 'FLAT ₹350 OFF',
     title: 'Domestic Flight Instant Saver',
-    subtitle: 'Valid on IndiGo, Air India, Akasa Air, Air India Express & SpiceJet demo bookings.',
+    subtitle: 'Valid on IndiGo, Air India, Akasa Air, Air India Express & SpiceJet bookings.',
     validUntil: 'Valid till 31 Dec 2026',
-    accentBg: '#EFF6FF',
-    accentText: '#1D4ED8',
-    iconName: 'airplane',
+    logo: BRAND_LOGOS.indigo,
   },
   {
     id: 'dunesday',
@@ -63,11 +60,9 @@ const OFFERS_CATALOG: OfferItem[] = [
     code: 'DECIMAX150',
     badge: '₹150 OFF IMAX',
     title: 'December Blockbuster IMAX Pass',
-    subtitle: 'Save ₹150 on 2+ tickets for Avengers: Doomsday, Dune: Part Three, Mayan & Athimanoharam.',
+    subtitle: 'Save ₹150 on 2+ tickets at PVR INOX & Cinépolis for Dec 2026 releases.',
     validUntil: 'Valid till 31 Dec 2026',
-    accentBg: '#FDF2F8',
-    accentText: '#BE185D',
-    iconName: 'movie-open-outline',
+    logo: BRAND_LOGOS.pvr,
   },
   {
     id: 'malabar120',
@@ -76,11 +71,9 @@ const OFFERS_CATALOG: OfferItem[] = [
     code: 'MALABAR120',
     badge: '₹120 OFF FOOD',
     title: 'Top Kitchens Festive Feast',
-    subtitle: 'Flat ₹120 off on orders above ₹299 from Malabar Spice Kitchen, Ghee Roast & more.',
+    subtitle: 'Flat ₹120 off on orders above ₹299 from Malabar Spice Kitchen & local favourites.',
     validUntil: 'No min item count',
-    accentBg: '#FFF7ED',
-    accentText: '#C2410C',
-    iconName: 'silverware-fork-knife',
+    logo: BRAND_LOGOS.swiggy,
   },
   {
     id: 'insta8',
@@ -91,9 +84,7 @@ const OFFERS_CATALOG: OfferItem[] = [
     title: 'Zero Delivery Fee on 8-Min Basket',
     subtitle: 'Complimentary express delivery on fresh produce, milk, coffee & bakery essentials.',
     validUntil: 'On baskets ₹199+',
-    accentBg: '#ECFDF5',
-    accentText: '#047857',
-    iconName: 'basket-outline',
+    logo: BRAND_LOGOS.lulu,
   },
   {
     id: 'stay15',
@@ -104,9 +95,7 @@ const OFFERS_CATALOG: OfferItem[] = [
     title: 'Holiday Weekend Stays & Resorts',
     subtitle: 'Save up to ₹1,200 on GST-verified boutique stays with free cancellation.',
     validUntil: 'Valid till 31 Dec 2026',
-    accentBg: '#F5F3FF',
-    accentText: '#6D28D9',
-    iconName: 'bed-king-outline',
+    logo: BRAND_LOGOS.taj,
   },
   {
     id: 'autosaver',
@@ -117,9 +106,7 @@ const OFFERS_CATALOG: OfferItem[] = [
     title: 'Upfront Airport Cabs & ONDC Autos',
     subtitle: 'Guaranteed upfront fare with zero peak surge on airport drops & city rides.',
     validUntil: 'Valid daily in all cities',
-    accentBg: '#F1F5F9',
-    accentText: '#0F172A',
-    iconName: 'car-hatchback',
+    logo: BRAND_LOGOS.uber,
   },
 ];
 
@@ -272,10 +259,10 @@ export default function MobileOffersScreen() {
               <View key={offer.id} style={styles.offerCard}>
                 <View style={styles.offerTop}>
                   <View style={styles.offerIconBox}>
-                    <MaterialCommunityIcons
-                      name={offer.iconName}
-                      size={21}
-                      color="#1E293B"
+                    <Image
+                      source={offer.logo}
+                      style={styles.offerLogoImg}
+                      resizeMode="contain"
                     />
                   </View>
                   <View style={{ flex: 1, gap: 3 }}>
@@ -404,13 +391,17 @@ const styles = StyleSheet.create({
   },
   offerTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 11 },
   offerIconBox: {
-    width: 44,
+    width: 50,
     height: 44,
-    borderRadius: 13,
-    backgroundColor: '#F4F5F7',
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E8ED',
+    padding: 5,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  offerLogoImg: { width: '100%', height: '100%' },
   offerBadgeText: { fontSize: 10.5, fontFamily: 'Manrope_800ExtraBold', color: '#C2410C', letterSpacing: 0.4 },
   validText: { fontSize: 10.5, fontFamily: 'Manrope_500Medium', color: '#64748B' },
   offerTitle: { fontSize: 14.5, fontFamily: 'Manrope_800ExtraBold', color: '#111418' },

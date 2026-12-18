@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Reanimated, {
   Extrapolation,
   interpolate,
@@ -15,6 +15,7 @@ import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { colors, formatInrFromMinor, radii } from '@sutra/design-system';
 import { mobileApiRequest } from '../../src/lib/api';
+import { getCompanyLogo } from '../../src/lib/media';
 import { useSessionStore } from '../../src/store/session.store';
 import { PrimaryButton } from '../../src/components/MobilePrimitives';
 import { SutraLottie } from '../../src/components/SutraLottie';
@@ -176,7 +177,16 @@ export default function MobileBookingsScreen() {
                   <View key={b.id} style={styles.ticketCard}>
                     <View style={styles.ticketTop}>
                       <View style={styles.rowBetween}>
-                        <Text style={styles.providerMeta}>{b.providerName}</Text>
+                        <View style={styles.ticketBrandRow}>
+                          <View style={styles.ticketLogoBox}>
+                            <Image
+                              source={getCompanyLogo(`${b.title} ${b.providerName}`)}
+                              style={styles.ticketLogoImg}
+                              resizeMode="contain"
+                            />
+                          </View>
+                          <Text style={styles.providerMeta} numberOfLines={1}>{b.providerName}</Text>
+                        </View>
                         <View style={styles.statusInline}>
                           <Ionicons
                             name={isConfirmed ? 'checkmark-circle' : 'time-outline'}
@@ -284,7 +294,20 @@ const styles = StyleSheet.create({
   },
   ticketTop: { padding: 15, gap: 6 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  providerMeta: { fontSize: 11.5, fontFamily: 'Manrope_700Bold', color: '#64748B' },
+  ticketBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
+  ticketLogoBox: {
+    width: 34,
+    height: 26,
+    borderRadius: 6,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E5E8ED',
+    padding: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ticketLogoImg: { width: '100%', height: '100%' },
+  providerMeta: { fontSize: 11.5, fontFamily: 'Manrope_700Bold', color: '#64748B', flexShrink: 1 },
   statusInline: {
     flexDirection: 'row',
     alignItems: 'center',

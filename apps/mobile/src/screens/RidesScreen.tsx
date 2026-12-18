@@ -19,15 +19,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { formatInrFromMinor, radii } from '@sutra/design-system';
 import type { QuoteItemView } from '@sutra/contracts';
 import { mobileApiRequest } from '../lib/api';
-import { CATEGORY_3D_ICONS, MAP_PREVIEW_IMAGE } from '../lib/media';
+import { BRAND_LOGOS, CATEGORY_3D_ICONS, getCompanyLogo, MAP_PREVIEW_IMAGE } from '../lib/media';
 import { useSessionStore } from '../store/session.store';
 import { BookingSuccessModal, type TicketPassPayload } from '../components/BookingSuccessModal';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../lib/haptics';
 
 const RIDE_DESTINATIONS = [
-  { id: 'airport', label: 'Airport', drop: 'Cochin International Airport', eta: '28 min • 24 km' },
-  { id: 'lulu', label: 'LuLu Mall', drop: 'LuLu International Mall, Edappally', eta: '14 min • 8.2 km' },
-  { id: 'infopark', label: 'Infopark', drop: 'Infopark Phase II, Kakkanad', eta: '22 min • 14 km' },
+  { id: 'airport', label: 'Airport', drop: 'Cochin International Airport', eta: '28 min • 24 km', logo: BRAND_LOGOS.cial },
+  { id: 'lulu', label: 'LuLu Mall', drop: 'LuLu International Mall, Edappally', eta: '14 min • 8.2 km', logo: BRAND_LOGOS.lulu },
+  { id: 'infopark', label: 'Infopark', drop: 'Infopark Phase II, Kakkanad', eta: '22 min • 14 km', logo: BRAND_LOGOS.infopark },
 ];
 
 function getVehicle3DAsset(_cls: string, isBus: boolean): ImageSourcePropType {
@@ -263,11 +263,9 @@ export function RidesScreen() {
                     }}
                     style={[styles.destChip, active && styles.destChipActive]}
                   >
-                    <Ionicons
-                      name={i === 0 ? 'airplane-outline' : 'location-outline'}
-                      size={12}
-                      color={active ? '#FFFFFF' : '#334155'}
-                    />
+                    <View style={styles.destChipLogoWrap}>
+                      <Image source={d.logo} style={styles.destChipLogo} resizeMode="contain" />
+                    </View>
                     <Text style={[styles.destChipText, active && styles.destChipTextActive]}>
                       {d.label}
                     </Text>
@@ -324,10 +322,17 @@ export function RidesScreen() {
                         {q.vehicleOrProductClass === 'BIKE' ? '1' : '4'}
                       </Text>
                     </View>
-                    <Text style={styles.rideSub} numberOfLines={1}>
-                      {q.pickupEtaMinutes !== null ? `${q.pickupEtaMinutes} mins away • ` : ''}
-                      {q.providerName}
-                    </Text>
+                    <View style={styles.rideProviderRow}>
+                      <Image
+                        source={getCompanyLogo(modeTab === 'travel_bus' ? 'redBus' : q.providerName)}
+                        style={styles.rideProviderLogo}
+                        resizeMode="contain"
+                      />
+                      <Text style={styles.rideSub} numberOfLines={1}>
+                        {q.pickupEtaMinutes !== null ? `${q.pickupEtaMinutes} mins away • ` : ''}
+                        {q.providerName}
+                      </Text>
+                    </View>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text style={styles.ridePrice}>
@@ -352,6 +357,13 @@ export function RidesScreen() {
                     }}
                     style={styles.handoffRow}
                   >
+                    <View style={styles.handoffLogoFrame}>
+                      <Image
+                        source={getCompanyLogo(h.providerName)}
+                        style={styles.handoffLogoImg}
+                        resizeMode="contain"
+                      />
+                    </View>
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text style={styles.handoffTitle}>{h.providerName}</Text>
                       <Text style={styles.handoffSub} numberOfLines={1}>
@@ -485,13 +497,25 @@ const styles = StyleSheet.create({
   destChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
     backgroundColor: '#F1F5F9',
     borderRadius: radii.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingLeft: 6,
+    paddingRight: 12,
+    paddingVertical: 5,
   },
   destChipActive: { backgroundColor: '#111418' },
+  destChipLogoWrap: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 2,
+    overflow: 'hidden',
+  },
+  destChipLogo: { width: '100%', height: '100%' },
   destChipText: { fontSize: 11.5, fontFamily: 'Manrope_700Bold', color: '#334155' },
   destChipTextActive: { color: '#FFFFFF' },
   statusBanner: {
@@ -540,7 +564,9 @@ const styles = StyleSheet.create({
   rideNameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   rideName: { fontSize: 14.5, fontFamily: 'Manrope_800ExtraBold', color: '#111418', flexShrink: 1 },
   seatCount: { fontSize: 11, fontFamily: 'Manrope_700Bold', color: '#47505E' },
-  rideSub: { fontSize: 12, color: '#646E7D', fontFamily: 'Manrope_500Medium' },
+  rideProviderRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  rideProviderLogo: { width: 16, height: 16 },
+  rideSub: { fontSize: 12, color: '#646E7D', fontFamily: 'Manrope_500Medium', flexShrink: 1 },
   ridePrice: {
     fontSize: 17,
     fontFamily: 'Manrope_800ExtraBold',
@@ -572,6 +598,18 @@ const styles = StyleSheet.create({
     borderColor: '#E5E8ED',
     padding: 12,
   },
+  handoffLogoFrame: {
+    width: 44,
+    height: 32,
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E8ED',
+    padding: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  handoffLogoImg: { width: '100%', height: '100%' },
   handoffTitle: { fontSize: 13.5, fontFamily: 'Manrope_800ExtraBold', color: '#111418' },
   handoffSub: { fontSize: 11, fontFamily: 'Manrope_500Medium', color: '#646E7D' },
   ctaWrap: {
