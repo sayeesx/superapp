@@ -23,6 +23,7 @@ import { BRAND_LOGOS, CATEGORY_3D_ICONS, getCompanyLogo, MAP_PREVIEW_IMAGE } fro
 import { useSessionStore } from '../store/session.store';
 import { BookingSuccessModal, type TicketPassPayload } from '../components/BookingSuccessModal';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../lib/haptics';
+import { useResponsive } from '../lib/responsive';
 
 const RIDE_DESTINATIONS = [
   { id: 'airport', label: 'Airport', drop: 'Cochin International Airport', eta: '28 min • 24 km', logo: BRAND_LOGOS.cial },
@@ -37,7 +38,9 @@ function getVehicle3DAsset(_cls: string, isBus: boolean): ImageSourcePropType {
 
 export function RidesScreen() {
   const router = useRouter();
+  const { height, gutter, rs, rf } = useResponsive();
   const { user, city } = useSessionStore();
+  const mapHeight = Math.min(194, Math.max(148, Math.round(height * 0.22)));
   const [modeTab, setModeTab] = useState<'mobility' | 'travel_bus'>('mobility');
   const [destIdx, setDestIdx] = useState(0);
   const [quotes, setQuotes] = useState<QuoteItemView[]>([]);
@@ -150,7 +153,7 @@ export function RidesScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <StatusBar style="dark" />
       <View style={styles.container}>
-        <ImageBackground source={{ uri: MAP_PREVIEW_IMAGE }} style={styles.mapArea}>
+        <ImageBackground source={{ uri: MAP_PREVIEW_IMAGE }} style={[styles.mapArea, { height: mapHeight }]}>
           <LinearGradient
             colors={['rgba(15,23,42,0.44)', 'rgba(15,23,42,0.16)', 'rgba(15,23,42,0.56)']}
             style={styles.mapTint}
@@ -284,11 +287,11 @@ export function RidesScreen() {
 
           <ScrollView
             style={styles.list}
-            contentContainerStyle={styles.listContent}
+            contentContainerStyle={[styles.listContent, { paddingHorizontal: gutter }]}
             showsVerticalScrollIndicator={false}
           >
             <View style={styles.listHeader}>
-              <Text style={styles.listHeading}>
+              <Text style={[styles.listHeading, { fontSize: rf(15.5) }]}>
                 {modeTab === 'mobility' ? 'Choose a ride' : 'Intercity coaches'}
               </Text>
               {busy && <Text style={styles.syncText}>Updating fares...</Text>}
@@ -335,7 +338,7 @@ export function RidesScreen() {
                     </View>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={styles.ridePrice}>
+                    <Text style={[styles.ridePrice, { fontSize: rf(16) }]}>
                       {formatInrFromMinor(q.amountMinor, q.currency)}
                     </Text>
                     <Text style={styles.fareHint}>
@@ -377,17 +380,18 @@ export function RidesScreen() {
             )}
           </ScrollView>
 
-          <View style={styles.ctaWrap}>
+          <View style={[styles.ctaWrap, { paddingHorizontal: gutter }]}>
             <Pressable
               disabled={busy || !selectedQuote}
               onPress={() => void bookSelected()}
               style={({ pressed }) => [
                 styles.uberCta,
+                { minHeight: rs(48) },
                 (busy || !selectedQuote) && { opacity: 0.5 },
                 pressed && { opacity: 0.9 },
               ]}
             >
-              <Text style={styles.uberCtaText}>
+              <Text style={[styles.uberCtaText, { fontSize: rf(14) }]}>
                 {busy
                   ? 'Confirming...'
                   : selectedQuote

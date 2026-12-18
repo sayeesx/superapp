@@ -5,18 +5,21 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@sutra/design-system';
 import { LivingMuseCharacter } from '../../src/components/LivingMuseCharacter';
+import { useResponsive } from '../../src/lib/responsive';
 
-function AiNavbarButton({ focused }: { focused: boolean }) {
+function AiNavbarButton({ focused, size }: { focused: boolean; size: number }) {
   return (
     <View style={[styles.aiMuseWrap, focused && styles.aiMuseWrapFocused]}>
-      <LivingMuseCharacter size={38} variant="navbar" focused={focused} />
+      <LivingMuseCharacter size={size} variant="navbar" focused={focused} />
     </View>
   );
 }
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
-  const bottomInset = Math.max(insets.bottom, 12);
+  const { rs, rf } = useResponsive();
+  const bottomInset = Math.max(insets.bottom, 10);
+  const iconSz = rs(21);
 
   return (
     <Tabs
@@ -27,22 +30,22 @@ export default function TabLayout() {
           backgroundColor: '#FFFFFF',
           borderTopColor: '#ECEEF2',
           borderTopWidth: 1,
-          height: 68 + bottomInset,
-          paddingTop: 5,
+          height: rs(62) + bottomInset,
+          paddingTop: 4,
           paddingBottom: bottomInset,
           elevation: 0,
           overflow: 'visible',
         },
         tabBarIconStyle: {
-          width: 44,
-          height: 36,
+          width: rs(42),
+          height: rs(34),
           justifyContent: 'center',
           alignItems: 'center',
           overflow: 'visible',
         },
         tabBarLabelStyle: {
-          fontSize: 11,
-          lineHeight: 13,
+          fontSize: rf(10.5),
+          lineHeight: rf(12.5),
           fontFamily: 'Manrope_600SemiBold',
           marginTop: 2,
           includeFontPadding: false,
@@ -53,7 +56,7 @@ export default function TabLayout() {
           elevation: 0,
         },
         headerTintColor: colors.neutral[900],
-        headerTitleStyle: { fontFamily: 'Manrope_800ExtraBold', fontSize: 17 },
+        headerTitleStyle: { fontFamily: 'Manrope_800ExtraBold', fontSize: rf(16) },
       }}
     >
       <Tabs.Screen
@@ -64,7 +67,7 @@ export default function TabLayout() {
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? 'home' : 'home-outline'}
-              size={22}
+              size={iconSz}
               color={typeof color === 'string' ? color : '#8F98A6'}
             />
           ),
@@ -78,7 +81,7 @@ export default function TabLayout() {
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? 'pricetag' : 'pricetag-outline'}
-              size={21}
+              size={iconSz - 1}
               color={typeof color === 'string' ? color : '#8F98A6'}
             />
           ),
@@ -90,7 +93,7 @@ export default function TabLayout() {
           headerShown: false,
           tabBarLabel: 'AI',
           tabBarActiveTintColor: '#4F46E5',
-          tabBarIcon: ({ focused }) => <AiNavbarButton focused={focused} />,
+          tabBarIcon: ({ focused }) => <AiNavbarButton focused={focused} size={rs(36)} />,
         }}
       />
       <Tabs.Screen
@@ -101,7 +104,7 @@ export default function TabLayout() {
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? 'receipt' : 'receipt-outline'}
-              size={21}
+              size={iconSz - 1}
               color={typeof color === 'string' ? color : '#8F98A6'}
             />
           ),
@@ -115,7 +118,7 @@ export default function TabLayout() {
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? 'person-circle' : 'person-circle-outline'}
-              size={23}
+              size={iconSz + 1}
               color={typeof color === 'string' ? color : '#8F98A6'}
             />
           ),

@@ -16,6 +16,7 @@ import { colors, radii } from '@sutra/design-system';
 import { BRAND_LOGOS } from '../../src/lib/media';
 import { useSessionStore } from '../../src/store/session.store';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../../src/lib/haptics';
+import { useResponsive } from '../../src/lib/responsive';
 
 type OfferCategory = 'All' | 'Flights' | 'Movies' | 'Food' | 'Instamart' | 'Hotels' | 'Rides';
 
@@ -127,6 +128,7 @@ const GRADIENT_STOPS = [0, 0.14, 0.28, 0.43, 0.58, 0.72, 0.84, 0.93, 1] as const
 export default function MobileOffersScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { gutter, rf } = useResponsive();
   const { city } = useSessionStore();
   const [selectedCat, setSelectedCat] = useState<OfferCategory>('All');
   const [appliedCodes, setAppliedCodes] = useState<Record<string, boolean>>({});
@@ -183,12 +185,15 @@ export default function MobileOffersScreen() {
           locations={GRADIENT_STOPS}
           start={{ x: 0.5, y: 0 }}
           end={{ x: 0.5, y: 1 }}
-          style={[styles.heroGrad, { paddingTop: Math.max(insets.top, 12) + 8 }]}
+          style={[
+            styles.heroGrad,
+            { paddingTop: Math.max(insets.top, 10) + 6, paddingHorizontal: gutter },
+          ]}
         >
           <Reanimated.View style={[styles.headerInner, headerStyle]}>
             <Text style={styles.eyebrow}>OFFERS &amp; COUPONS • {city.toUpperCase()}</Text>
-            <Text style={styles.heroTitle}>Deals &amp; Cashback</Text>
-            <Text style={styles.heroSub}>
+            <Text style={[styles.heroTitle, { fontSize: rf(22) }]}>Deals &amp; Cashback</Text>
+            <Text style={[styles.heroSub, { fontSize: rf(12) }]}>
               Verified promo codes across flights, December IMAX movies, food &amp; express baskets
             </Text>
           </Reanimated.View>
@@ -213,7 +218,7 @@ export default function MobileOffersScreen() {
           </Pressable>
         </LinearGradient>
 
-        <View style={styles.content}>
+        <View style={[styles.content, { paddingHorizontal: gutter }]}>
           {toastMsg && (
             <View style={styles.toastBanner}>
               <Ionicons name="checkmark-circle" size={16} color="#047857" />

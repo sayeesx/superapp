@@ -10,27 +10,30 @@ import Reanimated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { AI_MUSE_AVATAR } from '../lib/media';
+import { AI_MUSE_BODY, AI_MUSE_HAND } from '../lib/media';
+
+// Exact shoulder ball-joint pivot ratios in the 256x256 Muse sprite coordinate space
+const SHOULDER_PIVOT_X_RATIO = 76 / 256;
+const SHOULDER_PIVOT_Y_RATIO = 132 / 256;
 
 /**
- * Meta-Muse inspired living 3D AI companion character that gently floats,
- * waves its hand in cheerful multi-beat greetings, and pops a tiny "Hi!" speech bubble.
+ * Muse AI mascot where the character body stays completely stationary and
+ * ONLY the raised waving hand animates smoothly around its shoulder pivot,
+ * accompanied by a subtle "Hi!" greeting bubble synced to the wave.
  */
 export function LivingMuseCharacter({
   size = 40,
-  variant = 'navbar',
-  focused = false,
+  showGreeting = true,
 }: {
   size?: number;
   variant?: 'navbar' | 'hero';
   focused?: boolean;
+  showGreeting?: boolean;
 }) {
   const [reduceMotion, setReduceMotion] = useState(false);
 
-  const floatY = useSharedValue(0);
-  const waveDeg = useSharedValue(0);
-  const breatheScale = useSharedValue(1);
-  const hiProgress = useSharedValue(variant === 'hero' ? 1 : 0);
+  const handWaveDeg = useSharedValue(0);
+  const hiProgress = useSharedValue(0);
 
   useEffect(() => {
     let mounted = true;
@@ -52,105 +55,89 @@ export function LivingMuseCharacter({
 
   useEffect(() => {
     if (reduceMotion) {
-      floatY.value = 0;
-      waveDeg.value = 0;
-      breatheScale.value = 1;
-      hiProgress.value = 1;
+      handWaveDeg.value = 0;
+      hiProgress.value = showGreeting ? 1 : 0;
       return;
     }
 
-    const floatAmp = variant === 'hero' ? 4.5 : 2.2;
-    floatY.value = withRepeat(
+    // Isolated 3-beat waving hand cycle around shoulder joint, followed by calm rest
+    handWaveDeg.value = withRepeat(
       withSequence(
-        withTiming(-floatAmp, { duration: 1350, easing: Easing.inOut(Easing.sin) }),
-        withTiming(0, { duration: 1350, easing: Easing.inOut(Easing.sin) }),
+        withDelay(380, withTiming(-18, { duration: 165, easing: Easing.inOut(Easing.quad) })),
+        withTiming(13, { duration: 170, easing: Easing.inOut(Easing.quad) }),
+        withTiming(-16, { duration: 165, easing: Easing.inOut(Easing.quad) }),
+        withTiming(11, { duration: 160, easing: Easing.inOut(Easing.quad) }),
+        withTiming(-10, { duration: 150, easing: Easing.inOut(Easing.quad) }),
+        withTiming(0, { duration: 185, easing: Easing.out(Easing.cubic) }),
+        withDelay(1750, withTiming(0, { duration: 100 })),
       ),
       -1,
       false,
     );
 
-    breatheScale.value = withRepeat(
-      withSequence(
-        withTiming(1.045, { duration: 1350, easing: Easing.inOut(Easing.sin) }),
-        withTiming(0.98, { duration: 1350, easing: Easing.inOut(Easing.sin) }),
-      ),
-      -1,
-      false,
-    );
-
-    // Cheerful 3-beat living wave cycle followed by a natural calm rest
-    waveDeg.value = withRepeat(
-      withSequence(
-        withDelay(400, withTiming(-10, { duration: 170, easing: Easing.inOut(Easing.quad) })),
-        withTiming(7, { duration: 170, easing: Easing.inOut(Easing.quad) }),
-        withTiming(-9, { duration: 165, easing: Easing.inOut(Easing.quad) }),
-        withTiming(6, { duration: 165, easing: Easing.inOut(Easing.quad) }),
-        withTiming(-5, { duration: 150, easing: Easing.inOut(Easing.quad) }),
-        withTiming(0, { duration: 180, easing: Easing.out(Easing.cubic) }),
-        withDelay(1800, withTiming(0, { duration: 100 })),
-      ),
-      -1,
-      false,
-    );
-
-    // Sync "Hi!" speech bubble pop with every wave greeting
-    hiProgress.value = withRepeat(
-      withSequence(
-        withDelay(360, withTiming(1, { duration: 220, easing: Easing.out(Easing.back(1.6)) })),
-        withDelay(1100, withTiming(0, { duration: 240, easing: Easing.in(Easing.cubic) })),
-        withDelay(1380, withTiming(0, { duration: 100 })),
-      ),
-      -1,
-      false,
-    );
+    if (showGreeting) {
+      hiProgress.value = withRepeat(
+        withSequence(
+          withDelay(340, withTiming(1, { duration: 210, easing: Easing.out(Easing.back(1.5)) })),
+          withDelay(1080, withTiming(0, { duration: 220, easing: Easing.in(Easing.cubic) })),
+          withDelay(1375, withTiming(0, { duration: 100 })),
+        ),
+        -1,
+        false,
+      );
+    } else {
+      hiProgress.value = 0;
+    }
 
     return () => {
-      cancelAnimation(floatY);
-      cancelAnimation(breatheScale);
-      cancelAnimation(waveDeg);
+      cancelAnimation(handWaveDeg);
       cancelAnimation(hiProgress);
     };
-  }, [reduceMotion, variant, floatY, breatheScale, waveDeg, hiProgress]);
+  }, [reduceMotion, showGreeting, handWaveDeg, hiProgress]);
 
-  const characterStyle = useAnimatedStyle(() => ({
+  const pivotOffsetX = size * (SHOULDER_PIVOT_X_RATIO - 0.5);
+  const pivotOffsetY = size * (SHOULDER_PIVOT_Y_RATIO - 0.5);
+
+  const handAnimatedStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateY: floatY.value },
-      { rotate: `${waveDeg.value}deg` },
-      { scale: breatheScale.value * (focused ? 1.06 : 1) },
+      { translateX: pivotOffsetX },
+      { translateY: pivotOffsetY },
+      { rotate: `${handWaveDeg.value}deg` },
+      { translateX: -pivotOffsetX },
+      { translateY: -pivotOffsetY },
     ],
   }));
 
   const hiBubbleStyle = useAnimatedStyle(() => ({
     opacity: hiProgress.value,
     transform: [
-      { translateY: (1 - hiProgress.value) * 4 },
-      { scale: 0.72 + hiProgress.value * 0.28 },
+      { translateY: (1 - hiProgress.value) * 3 },
+      { scale: 0.78 + hiProgress.value * 0.22 },
     ],
   }));
 
-  const isHero = variant === 'hero';
-
   return (
-    <View style={[styles.root, { width: size, height: size }]}>
-      <Reanimated.View style={[styles.charWrap, { width: size, height: size }, characterStyle]}>
-        <Image
-          source={AI_MUSE_AVATAR}
-          style={styles.charImg}
-          resizeMode="contain"
-          accessibilityLabel="Sutra AI living character waving hi"
-        />
+    <View
+      style={[styles.root, { width: size, height: size }]}
+      accessibilityLabel="Sutra AI character waving hello"
+    >
+      {/* Layer 1 (Back): Independently animated waving hand pivoting at shoulder */}
+      <Reanimated.View style={[styles.layer, { width: size, height: size }, handAnimatedStyle]}>
+        <Image source={AI_MUSE_HAND} style={styles.spriteImg} resizeMode="contain" />
       </Reanimated.View>
 
-      {/* Living "Hi!" Speech Bubble Popping Beside Raised Waving Hand */}
-      <Reanimated.View
-        pointerEvents="none"
-        style={[
-          isHero ? styles.hiBubbleHero : styles.hiBubbleNav,
-          hiBubbleStyle,
-        ]}
-      >
-        <Text style={isHero ? styles.hiTextHero : styles.hiTextNav}>Hi!</Text>
-      </Reanimated.View>
+      {/* Layer 2 (Front): Completely stationary character body */}
+      <View style={[styles.layer, { width: size, height: size }]} pointerEvents="none">
+        <Image source={AI_MUSE_BODY} style={styles.spriteImg} resizeMode="contain" />
+      </View>
+
+      {showGreeting && (
+        <Reanimated.View pointerEvents="none" style={[styles.hiBubbleNav, hiBubbleStyle]}>
+          <Text maxFontSizeMultiplier={1.05} style={styles.hiTextNav}>
+            Hi!
+          </Text>
+        </Reanimated.View>
+      )}
     </View>
   );
 }
@@ -162,45 +149,31 @@ const styles = StyleSheet.create({
     position: 'relative',
     overflow: 'visible',
   },
-  charWrap: {
+  layer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  charImg: {
+  spriteImg: {
     width: '100%',
     height: '100%',
   },
   hiBubbleNav: {
     position: 'absolute',
-    top: -5,
-    left: -12,
+    top: -4,
+    left: -11,
     backgroundColor: '#4F46E5',
-    borderRadius: 8,
+    borderRadius: 7,
     borderBottomRightRadius: 2,
-    paddingHorizontal: 5,
+    paddingHorizontal: 4.5,
     paddingVertical: 1.5,
   },
   hiTextNav: {
     color: '#FFFFFF',
-    fontSize: 8.5,
-    lineHeight: 10,
-    fontFamily: 'Manrope_800ExtraBold',
-    includeFontPadding: false,
-  },
-  hiBubbleHero: {
-    position: 'absolute',
-    top: 4,
-    left: -14,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 11,
-    borderBottomRightRadius: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  hiTextHero: {
-    color: '#312E81',
-    fontSize: 11.5,
-    lineHeight: 14,
+    fontSize: 8,
+    lineHeight: 9.5,
     fontFamily: 'Manrope_800ExtraBold',
     includeFontPadding: false,
   },

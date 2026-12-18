@@ -93,6 +93,8 @@ export function getCompanyLogo(nameOrCode: string): ImageSourcePropType {
 }
 
 export const AI_MUSE_AVATAR = require('../../assets/images/ai-muse-wave.png') as ImageSourcePropType;
+export const AI_MUSE_BODY = require('../../assets/images/ai-muse-body.png') as ImageSourcePropType;
+export const AI_MUSE_HAND = require('../../assets/images/ai-muse-hand.png') as ImageSourcePropType;
 
 export interface SectionAdBanner {
   id: string;

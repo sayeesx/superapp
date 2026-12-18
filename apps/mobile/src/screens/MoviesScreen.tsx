@@ -30,6 +30,7 @@ import { mobileApiRequest } from '../lib/api';
 import { useSessionStore } from '../store/session.store';
 import { BookingSuccessModal, type TicketPassPayload } from '../components/BookingSuccessModal';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../lib/haptics';
+import { useResponsive } from '../lib/responsive';
 
 const MODE_SEGMENTS = ['All', 'Malayalam', 'Hollywood', 'IMAX', '4K ATMOS'] as const;
 
@@ -134,7 +135,14 @@ const COLLAPSE_DISTANCE = 92;
 export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {}) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width, gutter, rf } = useResponsive();
   const { city, user } = useSessionStore();
+
+  const posterW = Math.round(Math.min(140, width * 0.36));
+  const posterH = Math.round(posterW * 1.5);
+  const showtimeTileW = Math.floor((width - gutter * 2 - 28 - 16) / 3);
+  const cinemaSeatW = Math.max(25, Math.min(31, Math.floor((width - 78) / 8) - 5));
+  const reclinerSeatW = Math.max(33, Math.min(40, Math.floor((width - 72) / 6) - 6));
 
   const [formatFilter, setFormatFilter] = useState<(typeof MODE_SEGMENTS)[number]>('All');
   const [selectedDateKey, setSelectedDateKey] = useState(UPCOMING_DATES[0]!.key);
@@ -422,7 +430,7 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.posterCarousel}
+            contentContainerStyle={[styles.posterCarousel, { paddingHorizontal: gutter }]}
           >
             {filteredMovies.map((m) => {
               const selected = m.id === activeMovie.id;
@@ -435,12 +443,12 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
                     triggerSelectionHaptic();
                     setSelectedMovieId(m.id);
                   }}
-                  style={styles.posterItem}
+                  style={[styles.posterItem, { width: posterW }]}
                 >
                   <View
                     style={[
                       styles.posterFrame,
-                      { backgroundColor: m.backdropAccent },
+                      { width: posterW, height: posterH, backgroundColor: m.backdropAccent },
                       selected && styles.posterFrameSelected,
                     ]}
                   >
@@ -482,12 +490,12 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
         </LinearGradient>
 
         {/* Perfectly Aligned Booking Body */}
-        <View style={styles.bodyWrap}>
+        <View style={[styles.bodyWrap, { paddingHorizontal: gutter }]}>
           {/* Selected Movie Editorial Card */}
           <View style={styles.movieDetailCard}>
             <View style={styles.movieDetailHeader}>
               <View style={{ flex: 1, gap: 3 }}>
-                <Text style={styles.detailTitle}>{activeMovie.title}</Text>
+                <Text style={[styles.detailTitle, { fontSize: rf(17) }]}>{activeMovie.title}</Text>
                 <Text style={styles.detailMeta}>
                   {activeMovie.certification} • {activeMovie.duration} • {activeMovie.genre}
                 </Text>
@@ -611,6 +619,7 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
                         }}
                         style={({ pressed }) => [
                           styles.showtimeTile,
+                          { width: showtimeTileW },
                           pressed && { opacity: 0.84, transform: [{ scale: 0.97 }] },
                         ]}
                       >
@@ -748,7 +757,13 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
                               onPress={() => toggleSeat(code, tier.priceMinor, tier.tier)}
                               style={[
                                 styles.seatBox,
-                                tier.tier.includes('RECLINER') && styles.seatBoxRecliner,
+                                { width: cinemaSeatW, height: cinemaSeatW + 2 },
+                                tier.tier.includes('RECLINER') && {
+                                  width: reclinerSeatW,
+                                  height: reclinerSeatW - 3,
+                                  borderTopLeftRadius: 12,
+                                  borderTopRightRadius: 12,
+                                },
                                 isSold && styles.seatBoxSold,
                                 isPicked && styles.seatBoxSelected,
                               ]}

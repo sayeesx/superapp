@@ -6,7 +6,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import Reanimated, {
@@ -27,6 +26,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CATEGORY_3D_ICONS } from '../lib/media';
 import { useTypewriter } from '../lib/useTypewriter';
 import { triggerSelectionHaptic } from '../lib/haptics';
+import { useResponsive } from '../lib/responsive';
 
 export interface TopCategoryTab {
   key: 'food' | 'shopping' | 'mobility' | 'entertainment';
@@ -162,11 +162,11 @@ const ACTIVE_TAB_BG_STOPS = TOP_HEADER_TABS.map((t) => t.activeTabBg);
 const TAB_INDEX_INPUT = [0, 1, 2, 3];
 
 export const GRADIENT_LOCATIONS = [0, 0.12, 0.25, 0.4, 0.56, 0.72, 0.84, 0.94, 1] as const;
-export const HEADER_BODY_HEIGHT = 152;
+export const HEADER_BODY_HEIGHT = 142;
 
-const FOLDER_TAB_HEIGHT = 80;
-const FOLDER_TOP_RADIUS = 20;
-const FILLET_SIZE = 14;
+const FOLDER_TAB_HEIGHT = 72;
+const FOLDER_TOP_RADIUS = 18;
+const FILLET_SIZE = 13;
 const BOTTOM_BRIDGE_HEIGHT = 3;
 const KAPPA = 0.55228475;
 
@@ -437,7 +437,7 @@ export function SwiggyHeaderBar({
   scrollY: SharedValue<number>;
 }) {
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, gutter, rs, rf } = useResponsive();
   const [measuredRowWidth, setMeasuredRowWidth] = useState(0);
   const currentTab = TOP_HEADER_TABS.find((t) => t.key === activeTabKey) || TOP_HEADER_TABS[1]!;
 
@@ -488,7 +488,7 @@ export function SwiggyHeaderBar({
       ]}
     >
       {/* Top Row: Calm, zero-wiggle ETA + Location + Flat Profile Circle */}
-      <Reanimated.View style={[styles.topRow, topRowAnimStyle]}>
+      <Reanimated.View style={[styles.topRow, { paddingHorizontal: gutter + 3 }, topRowAnimStyle]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Switch location, currently ${city}, ${area}`}
@@ -502,20 +502,20 @@ export function SwiggyHeaderBar({
             <Reanimated.Text
               key={currentTab.eta}
               entering={FadeIn.duration(180).easing(Easing.out(Easing.cubic))}
-              style={styles.etaHeadline}
+              style={[styles.etaHeadline, { fontSize: rf(20) }]}
               numberOfLines={1}
             >
               {currentTab.eta}
             </Reanimated.Text>
           </View>
           <View style={styles.addressRow}>
-            <Text style={styles.toBold} numberOfLines={1}>
+            <Text style={[styles.toBold, { fontSize: rf(11.5) }]} numberOfLines={1}>
               To {userName ? userName.split(' ')[0] : 'You'}:{' '}
               <Text style={styles.addressRegular}>
                 {area}, {city}
               </Text>
             </Text>
-            <Ionicons name="chevron-down" size={14} color="rgba(255,255,255,0.9)" />
+            <Ionicons name="chevron-down" size={13} color="rgba(255,255,255,0.9)" />
           </View>
         </Pressable>
 
@@ -523,9 +523,13 @@ export function SwiggyHeaderBar({
           accessibilityRole="button"
           accessibilityLabel="Open account"
           onPress={onPressProfile}
-          style={({ pressed }) => [styles.profileCircle, pressed && { opacity: 0.85 }]}
+          style={({ pressed }) => [
+            styles.profileCircle,
+            { width: rs(34), height: rs(34), borderRadius: rs(17) },
+            pressed && { opacity: 0.85 },
+          ]}
         >
-          <Ionicons name="person" size={18} color="#374151" />
+          <Ionicons name="person" size={rs(16)} color="#374151" />
         </Pressable>
       </Reanimated.View>
 
@@ -614,6 +618,7 @@ export function SwiggySeamlessGradientHero({
   onPressRides: () => void;
   children: React.ReactNode;
 }) {
+  const { gutter, rs, rf } = useResponsive();
   const currentTab = TOP_HEADER_TABS.find((t) => t.key === activeTabKey) || TOP_HEADER_TABS[1]!;
   const activeWords = hasUserSelectedTab ? currentTab.searchWords : DEFAULT_SEARCH_WORDS;
   const typedWord = useTypewriter(activeWords);
@@ -636,7 +641,7 @@ export function SwiggySeamlessGradientHero({
         />
       ))}
 
-      <View style={styles.searchContainer}>
+      <View style={[styles.searchContainer, { paddingHorizontal: gutter }]}>
         {currentTab.key === 'mobility' ? (
           <Pressable
             accessibilityRole="button"
@@ -646,19 +651,19 @@ export function SwiggySeamlessGradientHero({
           >
             <View style={styles.ridesRow}>
               <View style={styles.pickupDot} />
-              <Text style={styles.ridesFromText} numberOfLines={1}>
+              <Text style={[styles.ridesFromText, { fontSize: rf(12) }]} numberOfLines={1}>
                 From: {area}, {city}
               </Text>
             </View>
             <View style={styles.ridesDivider} />
             <View style={styles.ridesRow}>
               <View style={styles.dropoffSq} />
-              <Text style={styles.ridesToText} numberOfLines={1}>
+              <Text style={[styles.ridesToText, { fontSize: rf(12.5) }]} numberOfLines={1}>
                 {singleLinePlaceholder}
                 <Text style={styles.cursor}>|</Text>
               </Text>
               <View style={styles.goArrow}>
-                <Ionicons name="arrow-forward" size={14} color="#FFFFFF" />
+                <Ionicons name="arrow-forward" size={13} color="#FFFFFF" />
               </View>
             </View>
           </Pressable>
@@ -667,20 +672,24 @@ export function SwiggySeamlessGradientHero({
             accessibilityRole="button"
             accessibilityLabel="Search services"
             onPress={onPressSearch}
-            style={({ pressed }) => [styles.searchPill, pressed && { opacity: 0.96 }]}
+            style={({ pressed }) => [
+              styles.searchPill,
+              { height: rs(44) },
+              pressed && { opacity: 0.96 },
+            ]}
           >
-            <Ionicons name="search" size={18} color={currentTab.activeTabBg} />
-            <Text style={styles.searchPlaceholder} numberOfLines={1} ellipsizeMode="tail">
+            <Ionicons name="search" size={rs(17)} color={currentTab.activeTabBg} />
+            <Text style={[styles.searchPlaceholder, { fontSize: rf(13) }]} numberOfLines={1} ellipsizeMode="tail">
               {singleLinePlaceholder}
               <Text style={styles.cursor}>|</Text>
             </Text>
             <View style={styles.searchDivider} />
-            <Ionicons name="mic-outline" size={18} color="#6B7280" />
+            <Ionicons name="mic-outline" size={rs(17)} color="#6B7280" />
           </Pressable>
         )}
       </View>
 
-      <View style={styles.gradientChildren}>{children}</View>
+      <View style={[styles.gradientChildren, { paddingHorizontal: gutter }]}>{children}</View>
     </View>
   );
 }
@@ -869,17 +878,17 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   iconContainer: {
-    width: 44,
-    height: 44,
+    width: 38,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tabImg: {
-    width: 40,
-    height: 40,
+    width: 35,
+    height: 35,
   },
   tabLabel: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontFamily: 'Manrope_600SemiBold',
     color: '#FFFFFF',
     letterSpacing: -0.1,

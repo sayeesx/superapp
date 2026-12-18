@@ -32,6 +32,7 @@ import { AIRPORT_LOGOS, CATEGORY_3D_ICONS, getAirlineTailAsset } from '../lib/me
 import { useSessionStore } from '../store/session.store';
 import { BookingSuccessModal, type TicketPassPayload } from '../components/BookingSuccessModal';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../lib/haptics';
+import { useResponsive } from '../lib/responsive';
 
 interface AirportOption {
   code: string;
@@ -150,6 +151,8 @@ export function FlightsScreen() {
 
   const swapRot = useSharedValue(0);
   const scrollY = useSharedValue(0);
+  const { width, gutter, rs, rf } = useResponsive();
+  const planeSeatSize = Math.max(30, Math.min(37, Math.floor((width - 102) / 6) - 4));
 
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (e) => {
@@ -470,7 +473,10 @@ export function FlightsScreen() {
         <LinearGradient
           colors={['#06152B', '#0A2547', '#0E4474', '#317DB4', '#92C7E7', '#D9EEF9', '#F4F7FB']}
           locations={[0, 0.2, 0.42, 0.62, 0.78, 0.9, 1]}
-          style={[styles.heroGradient, { paddingTop: Math.max(insets.top, 12) + 6 }]}
+          style={[
+            styles.heroGradient,
+            { paddingTop: Math.max(insets.top, 10) + 4, paddingHorizontal: gutter },
+          ]}
         >
           <Reanimated.View style={heroHeaderStyle}>
             <View style={styles.topBar}>
@@ -518,13 +524,13 @@ export function FlightsScreen() {
 
             {/* Clean Header with Studio Plane Image Only */}
             <View style={styles.heroTitleRow}>
-              <View style={{ flex: 1, gap: 3 }}>
+              <View style={{ flex: 1, gap: 2 }}>
                 <Text style={styles.eyebrow}>DOMESTIC FLIGHTS</Text>
-                <Text style={styles.heroTitle}>Find Your Flight</Text>
+                <Text style={[styles.heroTitle, { fontSize: rf(22) }]}>Find Your Flight</Text>
               </View>
               <Image
                 source={CATEGORY_3D_ICONS['travel_flight']!}
-                style={styles.heroPlaneImg}
+                style={{ width: rs(126), height: rs(42) }}
                 resizeMode="contain"
               />
             </View>
@@ -543,7 +549,7 @@ export function FlightsScreen() {
                 style={styles.airportBox}
               >
                 <Text style={styles.airportMicro}>FROM • TAP TO CHANGE</Text>
-                <Text style={styles.airportCode}>{origin.code}</Text>
+                <Text style={[styles.airportCode, { fontSize: rf(23) }]}>{origin.code}</Text>
                 <Text style={styles.airportCity} numberOfLines={1}>
                   {origin.city}
                 </Text>
@@ -570,7 +576,7 @@ export function FlightsScreen() {
                 style={[styles.airportBox, { alignItems: 'flex-end' }]}
               >
                 <Text style={styles.airportMicro}>TO • TAP TO CHANGE</Text>
-                <Text style={styles.airportCode}>{destination.code}</Text>
+                <Text style={[styles.airportCode, { fontSize: rf(23) }]}>{destination.code}</Text>
                 <Text style={styles.airportCity} numberOfLines={1}>
                   {destination.city}
                 </Text>
@@ -627,7 +633,7 @@ export function FlightsScreen() {
         </LinearGradient>
 
         {/* Body Content */}
-        <View style={styles.bodyWrap}>
+        <View style={[styles.bodyWrap, { paddingHorizontal: gutter }]}>
           {/* Compact Ixigo-Style Date Fare Strip */}
           <View style={styles.dateFareCard}>
             <View style={styles.dateFareHeader}>
@@ -789,10 +795,10 @@ export function FlightsScreen() {
                   {/* Top Row: Large Real Aeroplane Tail + Airline Name & Flight Code */}
                   <View style={styles.ixigoTopRow}>
                     <View style={styles.ixigoCarrierLeft}>
-                      <View style={styles.tailFrame}>
+                      <View style={[styles.tailFrame, { width: rs(50), height: rs(50) }]}>
                         <Image
                           source={tailImg}
-                          style={styles.tailImg}
+                          style={{ width: rs(44), height: rs(44) }}
                           resizeMode="contain"
                           accessibilityLabel={`${airlineName} aircraft tail`}
                         />
@@ -811,7 +817,7 @@ export function FlightsScreen() {
                   {/* Ixigo Signature 4-Column Schedule + Right-Aligned Price Grid */}
                   <View style={styles.ixigoScheduleRow}>
                     <View style={styles.ixigoTimeCol}>
-                      <Text style={styles.ixigoTimeBig} numberOfLines={1}>
+                      <Text style={[styles.ixigoTimeBig, { fontSize: rf(16) }]} numberOfLines={1}>
                         {dep}
                       </Text>
                       <Text style={styles.ixigoAirportCode}>{origin.code}</Text>
@@ -832,7 +838,7 @@ export function FlightsScreen() {
                     </View>
 
                     <View style={styles.ixigoTimeCol}>
-                      <Text style={styles.ixigoTimeBig} numberOfLines={1}>
+                      <Text style={[styles.ixigoTimeBig, { fontSize: rf(16) }]} numberOfLines={1}>
                         {arr}
                       </Text>
                       <Text style={styles.ixigoAirportCode}>{destination.code}</Text>
@@ -840,7 +846,7 @@ export function FlightsScreen() {
 
                     <View style={styles.ixigoPriceCol}>
                       <Text
-                        style={styles.ixigoPrice}
+                        style={[styles.ixigoPrice, { fontSize: rf(16) }]}
                         numberOfLines={1}
                         adjustsFontSizeToFit
                         minimumFontScale={0.78}
@@ -1059,7 +1065,10 @@ export function FlightsScreen() {
 
               <View style={styles.colHeaders}>
                 {['A', 'B', 'C', '', 'D', 'E', 'F'].map((col, idx) => (
-                  <Text key={`${col}-${idx}`} style={styles.colLetter}>
+                  <Text
+                    key={`${col}-${idx}`}
+                    style={[styles.colLetter, { width: col === '' ? 22 : planeSeatSize }]}
+                  >
                     {col}
                   </Text>
                 ))}
@@ -1072,7 +1081,7 @@ export function FlightsScreen() {
                     {['A', 'B', 'C', 'AISLE', 'D', 'E', 'F'].map((col) => {
                       if (col === 'AISLE') {
                         return (
-                          <Text key="aisle" style={styles.aisleNum}>
+                          <Text key="aisle" style={[styles.aisleNum, { width: 22 }]}>
                             {r.row}
                           </Text>
                         );
@@ -1090,6 +1099,7 @@ export function FlightsScreen() {
                           }}
                           style={[
                             styles.planeSeat,
+                            { width: planeSeatSize, height: planeSeatSize + 2 },
                             occ && styles.planeSeatOcc,
                             picked && styles.planeSeatPicked,
                           ]}
@@ -1276,6 +1286,7 @@ const styles = StyleSheet.create({
 
   paxCabinRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingTop: 10,

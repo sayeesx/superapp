@@ -6,14 +6,13 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import type { SectionAdBanner } from '../lib/media';
 import { triggerImpactHaptic } from '../lib/haptics';
+import { useResponsive } from '../lib/responsive';
 
-const CARD_GAP = 12;
-const SIDE_PADDING = 16;
+const CARD_GAP = 10;
 
 /**
  * Swiggy / Noon style horizontal peek-ahead glossy ad banner carousel.
@@ -28,13 +27,13 @@ export function HomeAdBannerCarousel({
   banners: SectionAdBanner[];
   onPressBanner: (banner: SectionAdBanner) => void;
 }) {
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, gutter } = useResponsive();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const draggingRef = useRef(false);
 
-  // Peek-ahead width so the next ad banner edge visibly peeks in on the right
-  const cardWidth = Math.max(260, Math.min(350, windowWidth - 46));
+  // Peek-ahead width cleanly proportioned across 340dp–440dp+ mobile viewports
+  const cardWidth = Math.max(244, Math.min(334, windowWidth - gutter * 2 - 22));
   const cardHeight = Math.round(cardWidth * (410 / 800));
   const snapStep = cardWidth + CARD_GAP;
 
@@ -64,7 +63,7 @@ export function HomeAdBannerCarousel({
   }
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, { marginHorizontal: -gutter }]}>
       <ScrollView
         ref={scrollRef}
         horizontal
@@ -83,7 +82,7 @@ export function HomeAdBannerCarousel({
             handleScrollEnd(e);
           }
         }}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingHorizontal: gutter }]}
       >
         {banners.map((banner) => (
           <Pressable
@@ -125,11 +124,9 @@ export function HomeAdBannerCarousel({
 
 const styles = StyleSheet.create({
   wrap: {
-    marginHorizontal: -SIDE_PADDING,
     gap: 8,
   },
   scrollContent: {
-    paddingHorizontal: SIDE_PADDING,
     gap: CARD_GAP,
   },
   card: {

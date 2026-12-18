@@ -33,6 +33,7 @@ import { MoviesScreen } from '../../src/screens/MoviesScreen';
 import { FlightsScreen } from '../../src/screens/FlightsScreen';
 import { RidesScreen } from '../../src/screens/RidesScreen';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../../src/lib/haptics';
+import { useResponsive } from '../../src/lib/responsive';
 
 interface CategoryHeaderMeta {
   title: string;
@@ -212,6 +213,7 @@ function StandardCategoryScreen({ categoryCode }: { categoryCode: string }) {
     categoryCode === 'travel_hotel' ||
     categoryCode === 'travel_train' ||
     categoryCode === 'mobility';
+  const { gutter, rs, rf } = useResponsive();
 
   const presetRoutes =
     categoryCode === 'travel_bus'
@@ -432,7 +434,10 @@ function StandardCategoryScreen({ categoryCode }: { categoryCode: string }) {
         <LinearGradient
           colors={meta.gradientColors}
           locations={CAT_GRAD_STOPS}
-          style={[styles.heroGrad, { paddingTop: Math.max(insets.top, 12) + 8 }]}
+          style={[
+            styles.heroGrad,
+            { paddingTop: Math.max(insets.top, 10) + 6, paddingHorizontal: gutter },
+          ]}
         >
           <Reanimated.View style={heroHeaderStyle}>
             <View style={styles.headerTopRow}>
@@ -451,27 +456,27 @@ function StandardCategoryScreen({ categoryCode }: { categoryCode: string }) {
 
             <View style={styles.headerMainRow}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.headerTitle}>{meta.title}</Text>
-                <Text style={styles.headerSub}>{meta.subtitle}</Text>
+                <Text style={[styles.headerTitle, { fontSize: rf(22) }]}>{meta.title}</Text>
+                <Text style={[styles.headerSub, { fontSize: rf(12) }]}>{meta.subtitle}</Text>
               </View>
               {categoryCode === 'shopping' || categoryCode === 'food' ? (
-                <SutraLottie name="deliveryRider" width={92} height={78} loop autoPlay />
+                <SutraLottie name="deliveryRider" width={rs(82)} height={rs(68)} loop autoPlay />
               ) : categoryCode === 'travel_bus' ? (
-                <Image source={CATEGORY_3D_ICONS['travel_bus']!} style={{ width: 68, height: 68 }} resizeMode="contain" />
+                <Image source={CATEGORY_3D_ICONS['travel_bus']!} style={{ width: rs(58), height: rs(58) }} resizeMode="contain" />
               ) : categoryCode === 'travel_hotel' ? (
-                <Image source={CATEGORY_3D_ICONS['travel_hotel']!} style={{ width: 68, height: 68 }} resizeMode="contain" />
+                <Image source={CATEGORY_3D_ICONS['travel_hotel']!} style={{ width: rs(58), height: rs(58) }} resizeMode="contain" />
               ) : categoryCode === 'public_transit' ? (
-                <Image source={CATEGORY_3D_ICONS['public_transit']!} style={{ width: 68, height: 68 }} resizeMode="contain" />
+                <Image source={CATEGORY_3D_ICONS['public_transit']!} style={{ width: rs(58), height: rs(58) }} resizeMode="contain" />
               ) : (
                 <View style={[styles.headerIconBox, { backgroundColor: meta.iconBg }]}>
-                  <MaterialCommunityIcons name={meta.iconName} size={30} color={meta.iconColor} />
+                  <MaterialCommunityIcons name={meta.iconName} size={rs(26)} color={meta.iconColor} />
                 </View>
               )}
             </View>
           </Reanimated.View>
         </LinearGradient>
 
-        <View style={styles.bodyContent}>
+        <View style={[styles.bodyContent, { paddingHorizontal: gutter }]}>
           {/* 1. API-BACKED QUOTE CATEGORIES (Bus, Hotel, Train) */}
           {isQuoteCategory && (
             <>
@@ -1164,7 +1169,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  price: { fontSize: 19, fontFamily: 'Manrope_800ExtraBold', color: '#111418', fontVariant: ['tabular-nums'] },
+  price: { fontSize: 17, fontFamily: 'Manrope_800ExtraBold', color: '#111418', fontVariant: ['tabular-nums'] },
   priceHint: { fontSize: 10.5, fontFamily: 'Manrope_500Medium', color: '#646E7D' },
 
   // Bus Timeline & Coach Deck
@@ -1175,10 +1180,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     backgroundColor: '#F8FAFC',
     borderRadius: 14,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
-  bigTime: { fontSize: 19, fontFamily: 'Manrope_800ExtraBold', color: '#0F172A', fontVariant: ['tabular-nums'] },
+  bigTime: { fontSize: 17, fontFamily: 'Manrope_800ExtraBold', color: '#0F172A', fontVariant: ['tabular-nums'] },
   smallMuted: { fontSize: 11.5, fontFamily: 'Manrope_600SemiBold', color: '#64748B' },
   busDurCol: { flex: 1, alignItems: 'center', gap: 4, paddingHorizontal: 10 },
   busDurText: { fontSize: 11, fontFamily: 'Manrope_700Bold', color: '#334155' },

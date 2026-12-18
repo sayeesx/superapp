@@ -19,6 +19,7 @@ import { getCompanyLogo } from '../../src/lib/media';
 import { useSessionStore } from '../../src/store/session.store';
 import { PrimaryButton } from '../../src/components/MobilePrimitives';
 import { SutraLottie } from '../../src/components/SutraLottie';
+import { useResponsive } from '../../src/lib/responsive';
 
 interface MobileBooking {
   id: string;
@@ -51,6 +52,7 @@ const GRADIENT_STOPS = [0, 0.14, 0.28, 0.43, 0.58, 0.72, 0.84, 0.93, 1] as const
 export default function MobileBookingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { gutter, rf } = useResponsive();
   const { user } = useSessionStore();
   const [statusTab, setStatusTab] = useState<(typeof STATUS_TABS)[number]>('ALL');
 
@@ -106,12 +108,15 @@ export default function MobileBookingsScreen() {
           locations={GRADIENT_STOPS}
           start={{ x: 0.5, y: 0 }}
           end={{ x: 0.5, y: 1 }}
-          style={[styles.heroGrad, { paddingTop: Math.max(insets.top, 12) + 8 }]}
+          style={[
+            styles.heroGrad,
+            { paddingTop: Math.max(insets.top, 10) + 6, paddingHorizontal: gutter },
+          ]}
         >
           <Reanimated.View style={[styles.headerInner, headerStyle]}>
             <Text style={styles.eyebrow}>SUTRA PASSBOOK &amp; RECEIPTS</Text>
             <View style={styles.rowBetween}>
-              <Text style={styles.heroTitle}>Activity &amp; Tickets</Text>
+              <Text style={[styles.heroTitle, { fontSize: rf(22) }]}>Activity &amp; Tickets</Text>
               {user && (
                 <Pressable onPress={() => void refetch()} style={styles.refreshChip}>
                   <Ionicons name="refresh" size={14} color="#FFFFFF" />
@@ -141,7 +146,7 @@ export default function MobileBookingsScreen() {
           )}
         </LinearGradient>
 
-        <View style={styles.content}>
+        <View style={[styles.content, { paddingHorizontal: gutter }]}>
           {!user ? (
             <View style={styles.emptyCard}>
               <SutraLottie name="ridesAuto" width={112} height={96} loop autoPlay />
@@ -216,7 +221,7 @@ export default function MobileBookingsScreen() {
                           <Text style={styles.pnrVal}>{b.pnrOrVoucherCode || 'Pending'}</Text>
                         </View>
                       </View>
-                      <Text style={styles.price}>
+                      <Text style={[styles.price, { fontSize: rf(16.5) }]}>
                         {formatInrFromMinor(b.amountMinor, b.currency)}
                       </Text>
                     </View>

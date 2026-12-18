@@ -50,6 +50,7 @@ import {
 import { HomeAdBannerCarousel } from '../../src/components/HomeAdBannerCarousel';
 import { SutraLottie } from '../../src/components/SutraLottie';
 import { triggerImpactHaptic } from '../../src/lib/haptics';
+import { useResponsive } from '../../src/lib/responsive';
 
 interface HomeData {
   environmentMode: string;
@@ -163,7 +164,12 @@ const HEADER_BG_STOPS = TOP_HEADER_TABS.map((t) => t.headerBg);
 
 export default function MobileHomeScreen() {
   const router = useRouter();
+  const { width, gutter, rs, rf } = useResponsive();
   const { user, city, setCity } = useSessionStore();
+  const moviePosterW = Math.round(Math.min(138, width * 0.355));
+  const moviePosterH = Math.round(moviePosterW * 1.5);
+  const flightDealW = Math.round(Math.min(208, width * 0.54));
+  const kitchenCardW = Math.round(Math.min(204, width * 0.54));
   const [activeHeaderTab, setActiveHeaderTab] = useState<TopCategoryTab['key']>('shopping');
   const [hasUserSelectedTab, setHasUserSelectedTab] = useState(false);
   const [headerCollapsed, setHeaderCollapsed] = useState(false);
@@ -315,14 +321,18 @@ export default function MobileHomeScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`Open ${item.label}`}
                 onPress={() => openCategory(item.code)}
-                style={({ pressed }) => [styles.careemCard, pressed && styles.pressed]}
+                style={({ pressed }) => [
+                  styles.careemCard,
+                  { minHeight: rs(78) },
+                  pressed && styles.pressed,
+                ]}
               >
                 <Image
                   source={CATEGORY_3D_ICONS[item.code]!}
-                  style={styles.careemIcon}
+                  style={{ width: rs(42), height: rs(36) }}
                   resizeMode="contain"
                 />
-                <Text style={styles.careemLabel} numberOfLines={1}>
+                <Text style={[styles.careemLabel, { fontSize: rf(10.5) }]} numberOfLines={1}>
                   {item.label}
                 </Text>
               </Pressable>
@@ -331,7 +341,7 @@ export default function MobileHomeScreen() {
         </SwiggySeamlessGradientHero>
 
         {/* Main White Canvas Feed */}
-        <View style={styles.feedBody}>
+        <View style={[styles.feedBody, { paddingHorizontal: gutter, gap: rs(18) }]}>
           {error && (
             <View style={styles.errorCard}>
               <View style={styles.errorRow}>
@@ -354,22 +364,30 @@ export default function MobileHomeScreen() {
           {/* 4. Swiggy "What's on your mind?" */}
           <View style={styles.sectionBlock}>
             <View style={styles.sectionRow}>
-              <Text style={styles.sectionTitle}>What&apos;s on your mind?</Text>
+              <Text style={[styles.sectionTitle, { fontSize: rf(15.5) }]}>What&apos;s on your mind?</Text>
             </View>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              style={styles.fullBleedScroll}
-              contentContainerStyle={styles.plateRow}
+              style={{ marginHorizontal: -gutter }}
+              contentContainerStyle={[styles.plateRow, { paddingHorizontal: gutter }]}
             >
               {FOOD_CRAVINGS.map((item) => (
                 <Pressable
                   key={item.id}
                   onPress={() => openCategory('food')}
-                  style={({ pressed }) => [styles.plateItem, pressed && styles.pressed]}
+                  style={({ pressed }) => [
+                    styles.plateItem,
+                    { width: rs(68) },
+                    pressed && styles.pressed,
+                  ]}
                 >
-                  <Image source={item.image} style={styles.plateImg} resizeMode="contain" />
-                  <Text style={styles.plateLabel} numberOfLines={1}>
+                  <Image
+                    source={item.image}
+                    style={{ width: rs(64), height: rs(64) }}
+                    resizeMode="contain"
+                  />
+                  <Text style={[styles.plateLabel, { fontSize: rf(11) }]} numberOfLines={1}>
                     {item.name}
                   </Text>
                 </Pressable>
@@ -380,7 +398,7 @@ export default function MobileHomeScreen() {
           {/* 5. Movies Now Showing Showcase (Real Dec 2026 Malayalam & Hollywood Posters) */}
           <View style={styles.sectionBlock}>
             <View style={styles.sectionRow}>
-              <Text style={styles.sectionTitle}>Now Showing</Text>
+              <Text style={[styles.sectionTitle, { fontSize: rf(15.5) }]}>Now Showing</Text>
               <Pressable onPress={() => openCategory('entertainment')}>
                 <Text style={[styles.seeAll, { color: '#B81D6B' }]}>All shows →</Text>
               </Pressable>
@@ -388,8 +406,8 @@ export default function MobileHomeScreen() {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              style={styles.fullBleedScroll}
-              contentContainerStyle={styles.movieRow}
+              style={{ marginHorizontal: -gutter }}
+              contentContainerStyle={[styles.movieRow, { paddingHorizontal: gutter }]}
             >
               {FEATURED_MOVIES.map((m) => (
                 <Pressable
@@ -397,9 +415,18 @@ export default function MobileHomeScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`Book tickets for ${m.title}`}
                   onPress={() => openCategory('entertainment', m.id)}
-                  style={({ pressed }) => [styles.movieCardWrap, pressed && styles.pressed]}
+                  style={({ pressed }) => [
+                    styles.movieCardWrap,
+                    { width: moviePosterW },
+                    pressed && styles.pressed,
+                  ]}
                 >
-                  <View style={[styles.movieMiniCard, { backgroundColor: m.backdropAccent }]}>
+                  <View
+                    style={[
+                      styles.movieMiniCard,
+                      { width: moviePosterW, height: moviePosterH, backgroundColor: m.backdropAccent },
+                    ]}
+                  >
                     <ImageBackground
                       source={{ uri: m.poster }}
                       style={styles.moviePoster}
@@ -435,7 +462,7 @@ export default function MobileHomeScreen() {
           {/* 6. Flights from Active City */}
           <View style={styles.sectionBlock}>
             <View style={styles.sectionRow}>
-              <Text style={styles.sectionTitle}>Flights from {place.airportCode}</Text>
+              <Text style={[styles.sectionTitle, { fontSize: rf(15.5) }]}>Flights from {place.airportCode}</Text>
               <Pressable onPress={() => openCategory('travel_flight')}>
                 <Text style={[styles.seeAll, { color: '#0369A1' }]}>Compare →</Text>
               </Pressable>
@@ -443,8 +470,8 @@ export default function MobileHomeScreen() {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              style={styles.fullBleedScroll}
-              contentContainerStyle={styles.flightStripRow}
+              style={{ marginHorizontal: -gutter }}
+              contentContainerStyle={[styles.flightStripRow, { paddingHorizontal: gutter }]}
             >
               {QUICK_FLIGHT_DEALS.map((f) => (
                 <Pressable
@@ -452,7 +479,11 @@ export default function MobileHomeScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`Explore flight ${f.from} to ${f.to}`}
                   onPress={() => openCategory('travel_flight')}
-                  style={({ pressed }) => [styles.flightDealCard, pressed && styles.pressed]}
+                  style={({ pressed }) => [
+                    styles.flightDealCard,
+                    { width: flightDealW },
+                    pressed && styles.pressed,
+                  ]}
                 >
                   <View style={styles.flightDealTop}>
                     <View style={styles.flightCodeRow}>
@@ -520,7 +551,7 @@ export default function MobileHomeScreen() {
           {/* 8. Top Restaurants in Active City */}
           <View style={styles.sectionBlock}>
             <View style={styles.sectionRow}>
-              <Text style={styles.sectionTitle}>Top restaurants in {city}</Text>
+              <Text style={[styles.sectionTitle, { fontSize: rf(15.5) }]}>Top restaurants in {city}</Text>
               <Pressable onPress={() => openCategory('food')}>
                 <Text style={styles.seeAll}>Explore →</Text>
               </Pressable>
@@ -529,8 +560,8 @@ export default function MobileHomeScreen() {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              style={styles.fullBleedScroll}
-              contentContainerStyle={styles.kitchenRow}
+              style={{ marginHorizontal: -gutter }}
+              contentContainerStyle={[styles.kitchenRow, { paddingHorizontal: gutter }]}
             >
               {FEATURED_KITCHENS.map((k) => {
                 const isFav = Boolean(favKitchens[k.id]);
@@ -538,11 +569,15 @@ export default function MobileHomeScreen() {
                   <Pressable
                     key={k.id}
                     onPress={() => openCategory('food')}
-                    style={({ pressed }) => [styles.kitchenCard, pressed && styles.pressed]}
+                    style={({ pressed }) => [
+                      styles.kitchenCard,
+                      { width: kitchenCardW },
+                      pressed && styles.pressed,
+                    ]}
                   >
                     <ImageBackground
                       source={{ uri: k.image }}
-                      style={styles.kitchenImg}
+                      style={[styles.kitchenImg, { height: rs(116) }]}
                       imageStyle={{ borderTopLeftRadius: 18, borderTopRightRadius: 18 }}
                     >
                       <LinearGradient

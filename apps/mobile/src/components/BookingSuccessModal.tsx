@@ -5,6 +5,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { formatInrFromMinor, radii } from '@sutra/design-system';
 import { SutraLottie } from './SutraLottie';
 import { triggerSuccessHaptic } from '../lib/haptics';
+import { useResponsive } from '../lib/responsive';
 
 export interface TicketPassPayload {
   kind: 'MOVIE' | 'FLIGHT' | 'BUS' | 'HOTEL' | 'METRO' | 'RIDE' | 'INSTAMART';
@@ -44,6 +45,7 @@ export function BookingSuccessModal({
   onClose: () => void;
   onViewBookings?: () => void;
 }) {
+  const { gutter, rf } = useResponsive();
   useEffect(() => {
     if (visible && ticket) {
       triggerSuccessHaptic();
@@ -67,12 +69,12 @@ export function BookingSuccessModal({
           <View style={[styles.handle, theme.dark && { backgroundColor: '#334155' }]} />
           <ScrollView
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[styles.scrollContent, { paddingHorizontal: gutter }]}
           >
             {/* 3D Celebration Stage (3D Checkmark + 3D Party Popper + Lottie Confetti) */}
             <View style={styles.celebrationWrap}>
               <SutraLottie name="orderConfirmed" size={132} loop={false} autoPlay />
-              <Text style={[styles.celebrationTitle, theme.dark && { color: '#FFFFFF' }]}>
+              <Text style={[styles.celebrationTitle, { fontSize: rf(19.5) }, theme.dark && { color: '#FFFFFF' }]}>
                 {ticket.headline}
               </Text>
               <Text style={[styles.celebrationSub, theme.dark && { color: '#94A3B8' }]}>
@@ -95,7 +97,7 @@ export function BookingSuccessModal({
                   </View>
                 </View>
                 <Text style={styles.passRefLabel}>VERIFIED PNR / PASS CODE</Text>
-                <Text style={styles.passRefValue}>{ticket.referenceCode}</Text>
+                <Text style={[styles.passRefValue, { fontSize: rf(20) }]}>{ticket.referenceCode}</Text>
               </LinearGradient>
 
               {/* Bento Metadata Grid */}
@@ -131,7 +133,7 @@ export function BookingSuccessModal({
                   <Text style={[styles.totalLabel, theme.dark && { color: '#94A3B8' }]}>
                     Total Settled
                   </Text>
-                  <Text style={[styles.totalAmount, theme.dark && { color: '#FFFFFF' }]}>
+                  <Text style={[styles.totalAmount, { fontSize: rf(19) }, theme.dark && { color: '#FFFFFF' }]}>
                     {formatInrFromMinor(ticket.amountMinor, ticket.currency || 'INR')}
                   </Text>
                   <Text style={[styles.qrHint, theme.dark && { color: '#94A3B8' }]}>
@@ -210,9 +212,9 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   scrollContent: {
-    paddingHorizontal: 18,
-    paddingBottom: 28,
-    gap: 14,
+    paddingHorizontal: 15,
+    paddingBottom: 24,
+    gap: 12,
   },
   celebrationWrap: {
     alignItems: 'center',

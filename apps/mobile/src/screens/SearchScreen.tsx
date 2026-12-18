@@ -27,6 +27,7 @@ import { FEATURED_KITCHENS, FOOD_CRAVINGS, type RestaurantCardItem } from '../li
 import { useSessionStore } from '../store/session.store';
 import { SutraLottie } from '../components/SutraLottie';
 import { BookingSuccessModal, type TicketPassPayload } from '../components/BookingSuccessModal';
+import { useResponsive } from '../lib/responsive';
 
 interface IntentItem {
   categoryCode: string;
@@ -41,6 +42,7 @@ const COLLAPSE_DISTANCE = 92;
 export function SearchScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { gutter, rs, rf } = useResponsive();
   const { city } = useSessionStore();
 
   const [query, setQuery] = useState('');
@@ -144,7 +146,10 @@ export function SearchScreen() {
         <LinearGradient
           colors={['#4A1403', '#9A3412', '#EA580C', '#FB923C', '#FED7AA', '#FFF7ED', '#F7F8FA']}
           locations={[0, 0.2, 0.42, 0.62, 0.78, 0.9, 1]}
-          style={[styles.heroGrad, { paddingTop: Math.max(insets.top, 12) + 8 }]}
+          style={[
+            styles.heroGrad,
+            { paddingTop: Math.max(insets.top, 10) + 6, paddingHorizontal: gutter },
+          ]}
         >
           <Reanimated.View style={headerAnimStyle}>
             <View style={styles.topRow}>
@@ -161,10 +166,12 @@ export function SearchScreen() {
             </View>
             <View style={styles.headerRow}>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={styles.headerTitle}>Search in {city}</Text>
-                <Text style={styles.headerSub}>Dishes, kitchens, movies, flights &amp; rides</Text>
+                <Text style={[styles.headerTitle, { fontSize: rf(21) }]}>Search in {city}</Text>
+                <Text style={[styles.headerSub, { fontSize: rf(12) }]}>
+                  Dishes, kitchens, movies, flights &amp; rides
+                </Text>
               </View>
-              <SutraLottie name="deliveryRider" width={92} height={72} loop autoPlay />
+              <SutraLottie name="deliveryRider" width={rs(82)} height={rs(64)} loop autoPlay />
             </View>
           </Reanimated.View>
 
@@ -188,7 +195,7 @@ export function SearchScreen() {
           </View>
         </LinearGradient>
 
-        <View style={styles.content}>
+        <View style={[styles.content, { paddingHorizontal: gutter }]}>
           {err && <Text style={styles.error}>{err}</Text>}
 
           {loading && (

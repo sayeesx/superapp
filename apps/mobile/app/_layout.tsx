@@ -12,17 +12,26 @@ import {
   Manrope_700Bold,
   Manrope_800ExtraBold,
 } from '@expo-google-fonts/manrope';
+import { MAX_FONT_MULTIPLIER } from '../src/lib/responsive';
 
-// Ensure any unstyled Text / TextInput across the app defaults to Manrope
-const TextWithDefaults = Text as unknown as { defaultProps?: { style?: unknown } };
+// Ensure Manrope defaults + clamp Android/iOS system font scaling so screens never appear zoomed/oversized
+const TextWithDefaults = Text as unknown as {
+  defaultProps?: { style?: unknown; allowFontScaling?: boolean; maxFontSizeMultiplier?: number };
+};
 TextWithDefaults.defaultProps = {
   ...TextWithDefaults.defaultProps,
+  allowFontScaling: true,
+  maxFontSizeMultiplier: MAX_FONT_MULTIPLIER,
   style: [{ fontFamily: 'Manrope_400Regular' }, TextWithDefaults.defaultProps?.style],
 };
 
-const InputWithDefaults = TextInput as unknown as { defaultProps?: { style?: unknown } };
+const InputWithDefaults = TextInput as unknown as {
+  defaultProps?: { style?: unknown; allowFontScaling?: boolean; maxFontSizeMultiplier?: number };
+};
 InputWithDefaults.defaultProps = {
   ...InputWithDefaults.defaultProps,
+  allowFontScaling: true,
+  maxFontSizeMultiplier: MAX_FONT_MULTIPLIER,
   style: [{ fontFamily: 'Manrope_400Regular' }, InputWithDefaults.defaultProps?.style],
 };
 

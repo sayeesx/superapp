@@ -16,6 +16,7 @@ import { MOBILE_API_BASE, mobileApiRequest } from '../../src/lib/api';
 import { useSessionStore } from '../../src/store/session.store';
 import { PrimaryButton } from '../../src/components/MobilePrimitives';
 import { triggerSelectionHaptic } from '../../src/lib/haptics';
+import { useResponsive } from '../../src/lib/responsive';
 
 const CITIES = ['Kochi', 'Bengaluru', 'Kozhikode', 'Mumbai', 'Delhi NCR', 'Chennai'];
 const SEAT_PREFS = ['Window', 'Aisle', 'Any'] as const;
@@ -42,6 +43,7 @@ const GRADIENT_STOPS = [0, 0.14, 0.28, 0.43, 0.58, 0.72, 0.84, 0.93, 1] as const
 
 export default function MobileProfileScreen() {
   const insets = useSafeAreaInsets();
+  const { gutter, rf } = useResponsive();
   const { user, city, setCity, setSession, clearSession } = useSessionStore();
   const [phone, setPhone] = useState('+919876543210');
   const [otp, setOtp] = useState('123456');
@@ -120,18 +122,23 @@ export default function MobileProfileScreen() {
           locations={GRADIENT_STOPS}
           start={{ x: 0.5, y: 0 }}
           end={{ x: 0.5, y: 1 }}
-          style={[styles.heroGrad, { paddingTop: Math.max(insets.top, 12) + 8 }]}
+          style={[
+            styles.heroGrad,
+            { paddingTop: Math.max(insets.top, 10) + 6, paddingHorizontal: gutter },
+          ]}
         >
           <Reanimated.View style={[styles.headerInner, headerStyle]}>
             <Text style={styles.eyebrow}>ACCOUNT &amp; PREFERENCES</Text>
-            <Text style={styles.heroTitle}>{user ? `Hi, ${user.displayName.split(' ')[0]}` : 'Your Account'}</Text>
-            <Text style={styles.heroSub}>
+            <Text style={[styles.heroTitle, { fontSize: rf(22) }]}>
+              {user ? `Hi, ${user.displayName.split(' ')[0]}` : 'Your Account'}
+            </Text>
+            <Text style={[styles.heroSub, { fontSize: rf(12) }]}>
               Mobile OTP sign-in, travel preferences &amp; city controls
             </Text>
           </Reanimated.View>
         </LinearGradient>
 
-        <View style={styles.content}>
+        <View style={[styles.content, { paddingHorizontal: gutter }]}>
           {user ? (
             <View style={styles.card}>
               <View style={styles.profileRow}>
