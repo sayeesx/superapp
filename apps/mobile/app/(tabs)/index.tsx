@@ -35,6 +35,7 @@ import {
   getAirlineTailAsset,
   SECTION_AD_BANNERS,
 } from '../../src/lib/media';
+import { fetchLiveMoviesForMobile } from '../../src/lib/tmdbMovies';
 import { useSessionStore } from '../../src/store/session.store';
 import { PrimaryButton } from '../../src/components/MobilePrimitives';
 import {
@@ -230,6 +231,13 @@ export default function MobileHomeScreen() {
     queryFn: () => mobileApiRequest<HomeData>(`/home?city=${encodeURIComponent(city)}`),
   });
 
+  const { data: liveMoviesData } = useQuery({
+    queryKey: ['mobile-movies-live'],
+    queryFn: () => fetchLiveMoviesForMobile(),
+    staleTime: 10 * 60 * 1000,
+  });
+  const homeMovies = liveMoviesData?.movies?.length ? liveMoviesData.movies : FEATURED_MOVIES;
+
   function cycleCity() {
     const idx = CITIES.indexOf(city);
     setCity(CITIES[(idx + 1) % CITIES.length] || 'Kochi');
@@ -423,7 +431,7 @@ export default function MobileHomeScreen() {
               style={{ marginHorizontal: -gutter }}
               contentContainerStyle={[styles.movieRow, { paddingHorizontal: gutter }]}
             >
-              {FEATURED_MOVIES.map((m) => (
+              {homeMovies.map((m) => (
                 <Pressable
                   key={m.id}
                   accessibilityRole="button"

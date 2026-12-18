@@ -58,7 +58,17 @@ export class PaymentsService {
   ) {}
 
   private resolveGateway(requested?: PaymentGatewayChoice): PaymentGatewayChoice {
-    if (requested) return requested;
+    if (requested === 'cashfree') {
+      if (!this.cashfree.isConfigured()) {
+        throw new BadRequestException({
+          code: 'CASHFREE_NOT_CONFIGURED',
+          message: 'Cashfree server credentials (CASHFREE_APP_ID / CASHFREE_SECRET_KEY) are missing.',
+          retryable: false,
+        });
+      }
+      return 'cashfree';
+    }
+    if (requested === 'razorpay') return 'razorpay';
     const preferred = getDefaultGatewayPreference();
     if (preferred === 'cashfree' && this.cashfree.isConfigured()) {
       return 'cashfree';

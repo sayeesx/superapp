@@ -15,6 +15,7 @@ import {
 } from './common/crypto.util';
 import { StandardExceptionFilter } from './common/http.util';
 import { CashfreeGatewayService } from './modules/payments/cashfree.service';
+import { TmdbMoviesService } from './modules/discovery/tmdb.service';
 
 describe('Sutra API — End-to-End Integration & Failure Tests', () => {
   let app: INestApplication;
@@ -740,5 +741,100 @@ describe('Sutra API — End-to-End Integration & Failure Tests', () => {
     fetchOrderSpy.mockRestore();
     verifySpy.mockRestore();
     refundSpy.mockRestore();
+  });
+
+  it('serves official Kochi Metro GTFS stations, fares, schedules & hosted checkout quotes, TMDB movies, and Duffel Sandbox provider registration', async () => {
+    // 1. Official KMRL GTFS static data
+    const metroOv = await request(app.getHttpServer())
+      .get('/v1/transit/kochi-metro/overview')
+      .expect(200);
+    expect(metroOv.body.stationCount).toBe(25);
+    expect(metroOv.body.stations[0].stopId).toBe('ALVA');
+    expect(metroOv.body.stations[0].nameMl).toBe('ആലുവ');
+    expect(metroOv.body.shape.length).toBeGreaterThan(20);
+
+    const metroPlan = await request(app.getHttpServer())
+      .get('/v1/transit/kochi-metro/plan?from=ALVA&to=MGRD&pax=2')
+      .expect(200);
+    expect(metroPlan.body.unitFareMinor).toBe(5000);
+    expect(metroPlan.body.totalFareMinor).toBe(10000);
+    expect(metroPlan.body.stopsCount).toBe(14);
+    expect(metroPlan.body.nextDepartures.length).toBeGreaterThan(0);
+
+    // Same station rejected cleanly
+    await request(app.getHttpServer())
+      .get('/v1/transit/kochi-metro/plan?from=ALVA&to=ALVA&pax=1')
+      .expect(400);
+
+    // Public transit search returns hostedCheckoutQuotes with exact KMRL GTFS fare (fixes quote lookup bug)
+    const transitSearch = await request(app.getHttpServer())
+      .post('/v1/searches')
+      .send({
+        categoryCode: 'public_transit',
+        origin: { name: 'ALVA' },
+        destination: { name: 'MGRD' },
+        passengers: 1,
+      })
+      .expect(201);
+    expect(transitSearch.body.hostedCheckoutQuotes.length).toBeGreaterThan(0);
+    expect(transitSearch.body.hostedCheckoutQuotes[0].amountMinor).toBe(5000);
+
+    // Entertainment search ALSO returns hostedCheckoutQuotes (fixes "Showtime checkout quote unavailable")
+    const entSearch = await request(app.getHttpServer())
+      .post('/v1/searches')
+      .send({ categoryCode: 'entertainment', query: 'Movie' })
+      .expect(201);
+    expect(entSearch.body.hostedCheckoutQuotes.length).toBeGreaterThan(0);
+
+    // 2. TMDB movies endpoint contract + attribution + invalid trailer ID guard
+    const tmdb = app.get(TmdbMoviesService);
+    const tmdbSpy = vi.spyOn(tmdb, 'fetchLiveMovies').mockResolvedValueOnce({
+      sourceMode: 'LIVE_PARTNER',
+      attribution: 'This product uses the TMDB API but is not endorsed or certified by TMDB.',
+      query: null,
+      languageFilter: 'all',
+      fetchedAt: new Date().toISOString(),
+      movies: [
+        {
+          id: 'tmdb-100',
+          tmdbId: 100,
+          title: 'Test Malayalam Feature',
+          originalTitle: 'Test Malayalam Feature',
+          language: 'Malayalam',
+          languageCode: 'ml',
+          genre: 'Thriller • Drama',
+          certificate: 'UA',
+          duration: '2h 18m',
+          rating: '8.4',
+          voteCount: 420,
+          likedLabel: '84% TMDB',
+          releaseDate: '2026-12-12',
+          releaseLabel: '12 Dec 2026',
+          synopsis: 'Test synopsis.',
+          posterUrl: 'https://image.tmdb.org/t/p/w500/test.jpg',
+          backdropUrl: 'https://image.tmdb.org/t/p/w780/test-bg.jpg',
+          trailerYoutubeKey: 'dQw4w9WgXcQ',
+          trailerUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+          formats: ['4K ATMOS', '2D'],
+          audioSpec: '4K Laser • Dolby Atmos',
+          sourceMode: 'LIVE_PARTNER',
+        },
+      ],
+    });
+    const moviesRes = await request(app.getHttpServer()).get('/v1/movies').expect(200);
+    expect(moviesRes.body.sourceMode).toBe('LIVE_PARTNER');
+    expect(moviesRes.body.attribution).toContain('TMDB');
+    expect(moviesRes.body.movies).toHaveLength(1);
+    tmdbSpy.mockRestore();
+
+    await request(app.getHttpServer()).get('/v1/movies/not-a-number/trailer').expect(400);
+
+    // 3. Duffel Flights Sandbox provider registered cleanly in /v1/providers
+    const providersRes = await request(app.getHttpServer()).get('/v1/providers').expect(200);
+    const duffel = (providersRes.body as Array<{ code: string; mode: string }>).find(
+      (p) => p.code === 'duffel_flights_sbx',
+    );
+    expect(duffel).toBeDefined();
+    expect(duffel?.mode).toBe('SANDBOX');
   });
 });

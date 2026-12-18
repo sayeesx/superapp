@@ -25,12 +25,16 @@ import { OptionalJwtAuthGuard, type RequestWithContext } from '../../common/auth
 import { ZodValidationPipe } from '../../common/http.util';
 import { PrismaService } from '../../prisma/prisma.module';
 import { ProviderRegistryService } from '../providers/provider-registry.module';
+import { KochiMetroGtfsService } from './kochi-metro-gtfs.service';
+import { TmdbMoviesService } from './tmdb.service';
 
 @Injectable()
 export class DiscoveryService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(ProviderRegistryService) private readonly registry: ProviderRegistryService,
+    @Inject(TmdbMoviesService) private readonly tmdb: TmdbMoviesService,
+    @Inject(KochiMetroGtfsService) private readonly kmrlGtfs: KochiMetroGtfsService,
   ) {}
 
   async listCategories() {
@@ -366,6 +370,44 @@ export class DiscoveryService {
       ...comparison.externalHandoffs,
     ];
 
+    // Enrich public_transit Single Journey quotes with official KMRL GTFS station fare & schedule
+    if (dto.categoryCode === 'public_transit' && this.kmrlGtfs.isLoaded()) {
+      const originName = dto.origin?.name?.trim() || 'Aluva';
+      const destName = dto.destination?.name?.trim() || 'MG Road';
+      try {
+        const plan = this.kmrlGtfs.planJourney(originName, destName, dto.passengers || 1);
+        const sjt = allQuotes.find((q) => q.vehicleOrProductClass === 'METRO_QR_SINGLE');
+        if (sjt) {
+          sjt.title = `Kochi Metro QR • ${plan.from.name} → ${plan.to.name}`;
+          sjt.subtitle = `KMRL Official GTFS • ${plan.stopsCount} stops • ${plan.durationMinutes} min • Next: ${plan.nextDepartures[0]?.departureTime || 'Scheduled'}`;
+          sjt.amountMinor = plan.unitFareMinor;
+          sjt.pickupEtaMinutes = plan.nextDepartures[0]?.inMinutes ?? 5;
+          sjt.estimatedDurationMinutes = plan.durationMinutes;
+          sjt.fareBreakdown = [
+            {
+              code: 'KMRL_GTFS_FARE',
+              label: `Official KMRL Fare (${plan.from.stopId} → ${plan.to.stopId}, ${plan.fareId})`,
+              amountMinor: plan.unitFareMinor,
+              currency: 'INR',
+            },
+          ];
+          sjt.metadata = {
+            ...sjt.metadata,
+            fromStopId: plan.from.stopId,
+            toStopId: plan.to.stopId,
+            origin: plan.from.name,
+            destination: plan.to.name,
+            fareId: plan.fareId,
+            stopsCount: plan.stopsCount,
+            distanceKm: plan.distanceKm,
+            nextDeparture: plan.nextDepartures[0]?.departureTime ?? null,
+          };
+        }
+      } catch {
+        // Keep base transit quote if custom non-KMRL origin/destination requested
+      }
+    }
+
     const providerMap = new Map(
       (await this.prisma.provider.findMany()).map((p) => [p.code, p]),
     );
@@ -406,8 +448,19 @@ export class DiscoveryService {
       persistedQuotes.push(this.formatQuote(saved));
     }
 
-    const comparableQuotes = persistedQuotes.filter((q) => q.allowsCompetitiveComparison);
+    let comparableQuotes = persistedQuotes.filter((q) => q.allowsCompetitiveComparison);
+    // When live Duffel Sandbox flight offers succeed, prefer them over static demo flight fixtures
+    if (
+      category.code === 'travel_flight' &&
+      comparableQuotes.some((q) => q.providerCode === 'duffel_flights_sbx')
+    ) {
+      comparableQuotes = comparableQuotes.filter((q) => q.providerCode === 'duffel_flights_sbx');
+    }
     const externalHandoffs = persistedQuotes.filter((q) => !q.allowsCompetitiveComparison);
+    const hostedCheckoutQuotes = [
+      ...comparableQuotes.filter((q) => q.supportsHostedCheckout),
+      ...externalHandoffs.filter((q) => q.supportsHostedCheckout),
+    ];
 
     return {
       searchId: searchSession.id,
@@ -415,6 +468,7 @@ export class DiscoveryService {
       categoryName: category.name,
       comparableQuotes,
       externalHandoffs,
+      hostedCheckoutQuotes,
       providerReports: comparison.providerReports,
       createdAt: searchSession.createdAt,
     };
@@ -507,6 +561,37 @@ export class DiscoveryService {
     };
   }
 
+  getLiveMovies(language?: string, query?: string) {
+    return this.tmdb.fetchLiveMovies({ language, query });
+  }
+
+  async getMovieTrailer(tmdbId: number) {
+    const detail = await this.tmdb.getMovieDetailAndTrailer(tmdbId);
+    if (!detail) {
+      throw new NotFoundException({ code: 'MOVIE_NOT_FOUND', message: 'Movie details unavailable.' });
+    }
+    const yt = (detail.videos?.results || []).filter((v) => v.site === 'YouTube' && Boolean(v.key));
+    const best =
+      yt.find((v) => v.type === 'Trailer' && v.official) ||
+      yt.find((v) => v.type === 'Trailer') ||
+      yt[0];
+    return {
+      tmdbId,
+      title: detail.title || '',
+      trailerYoutubeKey: best?.key ?? null,
+      trailerUrl: best?.key ? `https://www.youtube.com/watch?v=${encodeURIComponent(best.key)}` : null,
+      trailerName: best?.name ?? null,
+    };
+  }
+
+  getKochiMetroOverview() {
+    return this.kmrlGtfs.getOverview();
+  }
+
+  planKochiMetroJourney(from: string, to: string, passengers = 1) {
+    return this.kmrlGtfs.planJourney(from, to, passengers);
+  }
+
   private formatQuote(q: {
     id: string;
     searchSessionId: string;
@@ -561,6 +646,34 @@ export class DiscoveryService {
 export class DiscoveryController {
   constructor(@Inject(DiscoveryService) private readonly discoveryService: DiscoveryService) {}
 
+  @Get('movies')
+  getMovies(@Query('language') language?: string, @Query('q') q?: string) {
+    return this.discoveryService.getLiveMovies(language, q);
+  }
+
+  @Get('movies/:tmdbId/trailer')
+  getMovieTrailer(@Param('tmdbId') tmdbId: string) {
+    const parsed = Number(tmdbId);
+    if (!Number.isInteger(parsed) || parsed <= 0) {
+      throw new BadRequestException({ code: 'INVALID_TMDB_ID', message: 'Valid numeric TMDB ID required.' });
+    }
+    return this.discoveryService.getMovieTrailer(parsed);
+  }
+
+  @Get('transit/kochi-metro/overview')
+  getKochiMetroOverview() {
+    return this.discoveryService.getKochiMetroOverview();
+  }
+
+  @Get('transit/kochi-metro/plan')
+  planKochiMetro(
+    @Query('from') from = 'ALVA',
+    @Query('to') to = 'MGRD',
+    @Query('pax') pax = '1',
+  ) {
+    return this.discoveryService.planKochiMetroJourney(from, to, Number(pax || 1));
+  }
+
   @Get('categories')
   getCategories() {
     return this.discoveryService.listCategories();
@@ -609,7 +722,7 @@ export class DiscoveryController {
 
 @Module({
   controllers: [DiscoveryController],
-  providers: [DiscoveryService],
-  exports: [DiscoveryService],
+  providers: [TmdbMoviesService, KochiMetroGtfsService, DiscoveryService],
+  exports: [DiscoveryService, TmdbMoviesService, KochiMetroGtfsService],
 })
 export class DiscoveryModule {}

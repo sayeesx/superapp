@@ -1,5 +1,6 @@
 import { BusDistributorSandboxAdapter } from './adapters/bus-sandbox.adapter';
 import { CategoryDemoAdapter } from './adapters/category-demo.adapter';
+import { DuffelFlightsAdapter } from './adapters/duffel-flights.adapter';
 import { HotelDistributorSandboxAdapter } from './adapters/hotel-sandbox.adapter';
 import {
   ExternalHandoffAdapter,
@@ -14,6 +15,7 @@ export function createDefaultProviderAdapters(): ProviderAdapter[] {
     new BusDistributorSandboxAdapter(),
     new HotelDistributorSandboxAdapter(),
     new OndcMobilitySandboxAdapter(),
+    new DuffelFlightsAdapter(),
 
     // DEMO comparison-permitted mobility fixture
     new PartnerFleetDemoAdapter(),

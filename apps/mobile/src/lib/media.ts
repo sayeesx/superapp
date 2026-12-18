@@ -78,13 +78,15 @@ export function getPartnerLogoAspectRatio(source: ImageSourcePropType): number {
 
 export const AIRPORT_LOGOS: Record<string, ImageSourcePropType> = {
   COK: BRAND_LOGOS.cial,
+  TRV: BRAND_LOGOS.aai,
+  CCJ: BRAND_LOGOS.aai,
+  CNN: BRAND_LOGOS.aai,
   BLR: BRAND_LOGOS.blr,
   BOM: BRAND_LOGOS.csmia,
   DEL: BRAND_LOGOS.dial,
   HYD: BRAND_LOGOS.hyd,
   MAA: BRAND_LOGOS.aai,
   GOI: BRAND_LOGOS.goi,
-  CCJ: BRAND_LOGOS.aai,
 };
 
 export function getCompanyLogo(nameOrCode: string): ImageSourcePropType {

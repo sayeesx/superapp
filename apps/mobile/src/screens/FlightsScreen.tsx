@@ -47,12 +47,14 @@ interface AirportOption {
 const INDIAN_AIRPORTS: AirportOption[] = [
   { code: 'COK', city: 'Kochi', airport: 'Cochin International (T1)' },
   { code: 'BLR', city: 'Bengaluru', airport: 'Kempegowda International (T2)' },
+  { code: 'TRV', city: 'Thiruvananthapuram', airport: 'Trivandrum International (T2)' },
+  { code: 'CCJ', city: 'Kozhikode', airport: 'Calicut International' },
+  { code: 'CNN', city: 'Kannur', airport: 'Kannur International' },
   { code: 'BOM', city: 'Mumbai', airport: 'Chhatrapati Shivaji (T2)' },
   { code: 'DEL', city: 'New Delhi', airport: 'Indira Gandhi International (T3)' },
   { code: 'HYD', city: 'Hyderabad', airport: 'Rajiv Gandhi International' },
   { code: 'MAA', city: 'Chennai', airport: 'Chennai International (T4)' },
   { code: 'GOI', city: 'Goa', airport: 'Manohar International (Mopa)' },
-  { code: 'CCJ', city: 'Kozhikode', airport: 'Calicut International' },
 ];
 
 type FareLevel = 'LOW' | 'MEDIUM' | 'HIGH';
@@ -65,18 +67,31 @@ interface DateFareItem {
   level: FareLevel;
 }
 
-const FARE_CALENDAR: DateFareItem[] = [
-  { iso: '2026-12-17', dow: 'Thu', dateShort: '17 Dec', fareMinor: 349100, level: 'LOW' },
-  { iso: '2026-12-18', dow: 'Fri', dateShort: '18 Dec', fareMinor: 392700, level: 'MEDIUM' },
-  { iso: '2026-12-19', dow: 'Sat', dateShort: '19 Dec', fareMinor: 451000, level: 'HIGH' },
-  { iso: '2026-12-20', dow: 'Sun', dateShort: '20 Dec', fareMinor: 461800, level: 'HIGH' },
-  { iso: '2026-12-21', dow: 'Mon', dateShort: '21 Dec', fareMinor: 392700, level: 'MEDIUM' },
-  { iso: '2026-12-22', dow: 'Tue', dateShort: '22 Dec', fareMinor: 349100, level: 'LOW' },
-  { iso: '2026-12-23', dow: 'Wed', dateShort: '23 Dec', fareMinor: 356400, level: 'LOW' },
-  { iso: '2026-12-24', dow: 'Thu', dateShort: '24 Dec', fareMinor: 407300, level: 'MEDIUM' },
-  { iso: '2026-12-25', dow: 'Fri', dateShort: '25 Dec', fareMinor: 480100, level: 'HIGH' },
-  { iso: '2026-12-26', dow: 'Sat', dateShort: '26 Dec', fareMinor: 458200, level: 'HIGH' },
-];
+const DOW_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const MON_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+function buildUpcomingFareCalendar(): DateFareItem[] {
+  const today = new Date();
+  const baseUtc = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+  const out: DateFareItem[] = [];
+  for (let i = 0; i < 10; i += 1) {
+    const d = new Date(baseUtc + (i + 1) * 86_400_000);
+    const iso = d.toISOString().slice(0, 10);
+    const dowIdx = d.getUTCDay();
+    const isWeekend = dowIdx === 0 || dowIdx === 6;
+    const isShoulder = dowIdx === 1 || dowIdx === 5;
+    out.push({
+      iso,
+      dow: DOW_LABELS[dowIdx] || 'Fri',
+      dateShort: `${String(d.getUTCDate()).padStart(2, '0')} ${MON_LABELS[d.getUTCMonth()] || 'Dec'}`,
+      fareMinor: isWeekend ? 451000 : isShoulder ? 392700 : 349100,
+      level: isWeekend ? 'HIGH' : isShoulder ? 'MEDIUM' : 'LOW',
+    });
+  }
+  return out;
+}
+
+const FARE_CALENDAR: DateFareItem[] = buildUpcomingFareCalendar();
 
 function computeReturnIso(departIso: string, offsetDays = 3): string {
   const base = new Date(`${departIso}T00:00:00Z`);
@@ -750,7 +765,12 @@ export function FlightsScreen() {
           {!loading &&
             sortedQuotes.map((q) => {
               const airlineName = getCleanAirlineName(q);
-              const tailImg = getAirlineTailAsset(`${airlineName} ${q.title}`);
+              const remoteLogo =
+                typeof q.metadata['airlineLogoUrl'] === 'string' &&
+                !/\.svg($|\?)/i.test(q.metadata['airlineLogoUrl'])
+                  ? { uri: q.metadata['airlineLogoUrl'] }
+                  : null;
+              const tailImg = remoteLogo ?? getAirlineTailAsset(`${airlineName} ${q.title}`);
               const dep = String(q.metadata['departure'] || '07:10');
               const arr = String(q.metadata['arrival'] || '08:25');
               const stops = String(q.metadata['stops'] || 'Non-stop');

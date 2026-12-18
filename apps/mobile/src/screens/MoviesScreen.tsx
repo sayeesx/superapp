@@ -25,7 +25,11 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatInrFromMinor, radii } from '@sutra/design-system';
 import type { QuoteItemView } from '@sutra/contracts';
-import { BRAND_LOGOS, FEATURED_MOVIES, getCompanyLogo, type MovieCatalogItem } from '../lib/media';
+import { BRAND_LOGOS, FEATURED_MOVIES, getCompanyLogo } from '../lib/media';
+import {
+  fetchLiveMoviesForMobile,
+  type EnrichedMovieItem,
+} from '../lib/tmdbMovies';
 import { mobileApiRequest } from '../lib/api';
 import { useSessionStore } from '../store/session.store';
 import { BookingSuccessModal, type TicketPassPayload } from '../components/BookingSuccessModal';
@@ -128,7 +132,7 @@ const MOVIE_EDITORIAL: Record<string, { likedPct: string; audioSpec: string; syn
 };
 
 interface ActiveShowtimeSelection {
-  movie: MovieCatalogItem;
+  movie: EnrichedMovieItem;
   cinemaName: string;
   time: string;
   format: string;
@@ -152,19 +156,49 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
   const [formatFilter, setFormatFilter] = useState<(typeof MODE_SEGMENTS)[number]>('All');
   const [searchOpen, setSearchOpen] = useState(false);
   const [movieQuery, setMovieQuery] = useState('');
+  const [moviesCatalog, setMoviesCatalog] = useState<EnrichedMovieItem[]>(FEATURED_MOVIES);
+  const [tmdbAttribution, setTmdbAttribution] = useState(
+    'This product uses the TMDB API but is not endorsed or certified by TMDB.',
+  );
+  const [moviesLoading, setMoviesLoading] = useState(false);
   const [selectedDateKey, setSelectedDateKey] = useState(UPCOMING_DATES[0]!.key);
   const [selectedMovieId, setSelectedMovieId] = useState(
-    initialMovieId && FEATURED_MOVIES.some((m) => m.id === initialMovieId)
-      ? initialMovieId
-      : FEATURED_MOVIES[0]!.id,
+    initialMovieId || FEATURED_MOVIES[0]!.id,
   );
 
   useEffect(() => {
-    if (initialMovieId && FEATURED_MOVIES.some((m) => m.id === initialMovieId)) {
+    if (initialMovieId) {
       setSelectedMovieId(initialMovieId);
       setFormatFilter('All');
     }
   }, [initialMovieId]);
+
+  // Fetch live Malayalam & Hollywood movies (plus debounced live TMDB search)
+  useEffect(() => {
+    let active = true;
+    const trimmed = movieQuery.trim();
+    const delay = trimmed.length >= 2 ? 320 : 0;
+    const timer = setTimeout(() => {
+      setMoviesLoading(true);
+      fetchLiveMoviesForMobile({ query: trimmed.length >= 2 ? trimmed : undefined })
+        .then((res) => {
+          if (!active) return;
+          setMoviesCatalog(res.movies);
+          setTmdbAttribution(res.attribution);
+          setSelectedMovieId((prev) =>
+            res.movies.some((m) => m.id === prev) ? prev : res.movies[0]?.id || prev,
+          );
+        })
+        .finally(() => {
+          if (active) setMoviesLoading(false);
+        });
+    }, delay);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [movieQuery]);
 
   const [apiQuotes, setApiQuotes] = useState<QuoteItemView[]>([]);
   const [externalHandoffs, setExternalHandoffs] = useState<QuoteItemView[]>([]);
@@ -220,7 +254,11 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
 
   useEffect(() => {
     let mounted = true;
-    mobileApiRequest<{ comparableQuotes: QuoteItemView[]; externalHandoffs?: QuoteItemView[] }>('/searches', {
+    mobileApiRequest<{
+      comparableQuotes?: QuoteItemView[];
+      externalHandoffs?: QuoteItemView[];
+      hostedCheckoutQuotes?: QuoteItemView[];
+    }>('/searches', {
       method: 'POST',
       body: {
         categoryCode: 'entertainment',
@@ -230,8 +268,15 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
     })
       .then((res) => {
         if (!mounted) return;
-        setApiQuotes(res.comparableQuotes || []);
-        setExternalHandoffs(res.externalHandoffs || []);
+        const all = [
+          ...(res.hostedCheckoutQuotes || []),
+          ...(res.comparableQuotes || []),
+          ...(res.externalHandoffs || []),
+        ];
+        setApiQuotes(all.filter((q) => q.supportsHostedCheckout));
+        setExternalHandoffs(
+          (res.externalHandoffs || []).filter((q) => q.mode === 'DEEPLINK' && Boolean(q.deepLinkUrl)),
+        );
       })
       .catch(() => {
         /* fallback gracefully to local cinema fixtures */
@@ -243,7 +288,7 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
 
   const filteredMovies = useMemo(() => {
     const q = movieQuery.trim().toLowerCase();
-    return FEATURED_MOVIES.filter((m) => {
+    return moviesCatalog.filter((m) => {
       const matchesFormat =
         formatFilter === 'All'
           ? true
@@ -251,7 +296,7 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
             ? m.industry === formatFilter
             : m.formats.some((f) => f.toUpperCase().includes(formatFilter.toUpperCase()));
       if (!matchesFormat) return false;
-      if (!q) return true;
+      if (!q || q.length >= 2) return true;
       return (
         m.title.toLowerCase().includes(q) ||
         m.genre.toLowerCase().includes(q) ||
@@ -260,14 +305,43 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
         m.cinemas.some((c) => c.name.toLowerCase().includes(q))
       );
     });
-  }, [formatFilter, movieQuery]);
+  }, [formatFilter, movieQuery, moviesCatalog]);
 
-  const activeMovie =
+  const activeMovie: EnrichedMovieItem =
     filteredMovies.find((m) => m.id === selectedMovieId) ||
     filteredMovies[0] ||
+    moviesCatalog[0] ||
     FEATURED_MOVIES[0]!;
 
-  const editorial = MOVIE_EDITORIAL[activeMovie.id] || MOVIE_EDITORIAL['avengers-doomsday']!;
+  const fallbackEditorial = MOVIE_EDITORIAL[activeMovie.id] || MOVIE_EDITORIAL['avengers-doomsday']!;
+  const editorial = {
+    audioSpec: activeMovie.audioSpec || fallbackEditorial.audioSpec,
+    synopsis: activeMovie.synopsis || fallbackEditorial.synopsis,
+  };
+
+  async function openMovieTrailer(movie: EnrichedMovieItem) {
+    triggerImpactHaptic('light');
+    if (movie.trailerUrl) {
+      await Linking.openURL(movie.trailerUrl);
+      return;
+    }
+    if (movie.tmdbId) {
+      try {
+        const res = await mobileApiRequest<{ trailerUrl?: string | null }>(
+          `/movies/${movie.tmdbId}/trailer`,
+        );
+        if (res.trailerUrl) {
+          await Linking.openURL(res.trailerUrl);
+          return;
+        }
+      } catch {
+        /* ignore and fall back to YouTube trailer query */
+      }
+    }
+    await Linking.openURL(
+      `https://www.youtube.com/results?search_query=${encodeURIComponent(`${movie.title} official trailer`)}`,
+    );
+  }
   const activeDate = UPCOMING_DATES.find((d) => d.key === selectedDateKey) || UPCOMING_DATES[0]!;
 
   function toggleSeat(code: string, priceMinor: number, tier: string) {
@@ -339,11 +413,20 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
           if (!currentUser) throw new Error('Sign in required to confirm your M-Ticket.');
           let checkoutQuote = apiQuotes.find((q) => q.supportsHostedCheckout);
           if (!checkoutQuote) {
-            const res = await mobileApiRequest<{ comparableQuotes: QuoteItemView[] }>('/searches', {
+            const res = await mobileApiRequest<{
+              comparableQuotes?: QuoteItemView[];
+              externalHandoffs?: QuoteItemView[];
+              hostedCheckoutQuotes?: QuoteItemView[];
+            }>('/searches', {
               method: 'POST',
               body: { categoryCode: 'entertainment', query: slotSnapshot.movie.title },
             });
-            checkoutQuote = res.comparableQuotes?.find((q) => q.supportsHostedCheckout);
+            const allQuotes = [
+              ...(res.hostedCheckoutQuotes || []),
+              ...(res.comparableQuotes || []),
+              ...(res.externalHandoffs || []),
+            ];
+            checkoutQuote = allQuotes.find((q) => q.supportsHostedCheckout);
           }
           if (!checkoutQuote) throw new Error('Showtime checkout quote unavailable.');
 
@@ -594,7 +677,10 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
               <View style={{ flex: 1, gap: 3 }}>
                 <Text style={[styles.detailTitle, { fontSize: rf(17) }]}>{activeMovie.title}</Text>
                 <Text style={styles.detailMeta}>
-                  {activeMovie.certification} • {activeMovie.duration} • {activeMovie.genre}
+                  {activeMovie.certification} • {activeMovie.duration} • {activeMovie.releaseLabel}
+                </Text>
+                <Text style={styles.detailGenreSub} numberOfLines={1}>
+                  {activeMovie.genre}
                 </Text>
               </View>
               <View style={styles.detailRatingBox}>
@@ -609,11 +695,23 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
                   <Text style={styles.formatTagText}>{f}</Text>
                 </View>
               ))}
-              <Text style={styles.audioSpecText}>{editorial.audioSpec}</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Watch ${activeMovie.title} trailer`}
+                onPress={() => void openMovieTrailer(activeMovie)}
+                style={({ pressed }) => [styles.trailerBtn, pressed && { opacity: 0.85 }]}
+              >
+                <Ionicons name="play-circle" size={14} color="#FFFFFF" />
+                <Text style={styles.trailerBtnText}>Watch Trailer</Text>
+              </Pressable>
             </View>
 
             <View style={styles.detailDivider} />
-            <Text style={styles.detailSynopsis}>{editorial.synopsis}</Text>
+            <Text style={styles.detailSynopsis} numberOfLines={3}>
+              {moviesLoading && moviesCatalog === FEATURED_MOVIES
+                ? 'Loading live movie details from TMDB…'
+                : editorial.synopsis}
+            </Text>
           </LinearGradient>
 
           {/* Compact Aligned Date Strip */}
@@ -765,6 +863,8 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
               <Ionicons name="open-outline" size={17} color="#64748B" />
             </Pressable>
           ))}
+          {/* Required TMDB API attribution */}
+          <Text style={styles.tmdbAttributionText}>{tmdbAttribution}</Text>
         </View>
       </Reanimated.ScrollView>
 
@@ -1195,6 +1295,25 @@ const styles = StyleSheet.create({
   movieDetailHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
   detailTitle: { color: '#FFFFFF', fontSize: 18, fontFamily: 'Manrope_800ExtraBold', letterSpacing: -0.3 },
   detailMeta: { color: '#94A3B8', fontSize: 12, fontFamily: 'Manrope_500Medium' },
+  detailGenreSub: { color: '#CBD5E1', fontSize: 11.5, fontFamily: 'Manrope_600SemiBold' },
+  trailerBtn: {
+    marginLeft: 'auto',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+    backgroundColor: '#DB2777',
+  },
+  trailerBtnText: { color: '#FFFFFF', fontSize: 11.5, fontFamily: 'Manrope_700Bold' },
+  tmdbAttributionText: {
+    color: '#64748B',
+    fontSize: 10.5,
+    fontFamily: 'Manrope_500Medium',
+    textAlign: 'center',
+    paddingVertical: 6,
+  },
   detailRatingBox: {
     flexDirection: 'row',
     alignItems: 'center',

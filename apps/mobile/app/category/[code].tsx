@@ -37,6 +37,7 @@ import { MoviesScreen } from '../../src/screens/MoviesScreen';
 import { FlightsScreen } from '../../src/screens/FlightsScreen';
 import { RidesScreen } from '../../src/screens/RidesScreen';
 import { InstamartScreen } from '../../src/screens/InstamartScreen';
+import { KochiMetroScreen } from '../../src/screens/KochiMetroScreen';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../../src/lib/haptics';
 import { useResponsive } from '../../src/lib/responsive';
 
@@ -156,6 +157,7 @@ export default function CategoryScreen() {
   if (categoryCode === 'travel_flight') return <FlightsScreen />;
   if (categoryCode === 'mobility') return <RidesScreen />;
   if (categoryCode === 'shopping') return <InstamartScreen />;
+  if (categoryCode === 'public_transit') return <KochiMetroScreen />;
 
   return <StandardCategoryScreen categoryCode={categoryCode} />;
 }
@@ -414,19 +416,25 @@ function StandardCategoryScreen({ categoryCode }: { categoryCode: string }) {
         createServerBooking: async () => {
           const currentUser = useSessionStore.getState().user;
           if (!currentUser) throw new Error('Sign in required to issue Metro QR Pass.');
-          const searchRes = await mobileApiRequest<{ comparableQuotes: Array<{ id: string }> }>(
-            '/searches',
-            {
-              method: 'POST',
-              body: {
-                categoryCode: 'public_transit',
-                origin: { name: metroSnap.from },
-                destination: { name: metroSnap.to },
-                passengers: paxSnap,
-              },
+          const searchRes = await mobileApiRequest<{
+            comparableQuotes?: Array<{ id: string; supportsHostedCheckout?: boolean }>;
+            externalHandoffs?: Array<{ id: string; supportsHostedCheckout?: boolean }>;
+            hostedCheckoutQuotes?: Array<{ id: string; supportsHostedCheckout?: boolean }>;
+          }>('/searches', {
+            method: 'POST',
+            body: {
+              categoryCode: 'public_transit',
+              origin: { name: metroSnap.from },
+              destination: { name: metroSnap.to },
+              passengers: paxSnap,
             },
-          );
-          const quoteId = searchRes.comparableQuotes?.[0]?.id;
+          });
+          const allMetroQuotes = [
+            ...(searchRes.hostedCheckoutQuotes || []),
+            ...(searchRes.comparableQuotes || []),
+            ...(searchRes.externalHandoffs || []),
+          ];
+          const quoteId = allMetroQuotes.find((q) => q.supportsHostedCheckout !== false)?.id;
           if (!quoteId) throw new Error('Metro transit quote unavailable.');
 
           const booking = await mobileApiRequest<{

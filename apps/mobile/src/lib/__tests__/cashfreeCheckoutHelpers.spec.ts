@@ -120,6 +120,8 @@ describe('Cashfree mobile security & UI guardrails', () => {
     for (const file of files) {
       const src = readFileSync(file, 'utf8');
       expect(src, `${file} must NEVER contain Cashfree secret key`).not.toMatch(/cfsk_/i);
+      expect(src, `${file} must NEVER contain Duffel API token`).not.toMatch(/duffel_(test|live)_/i);
+      expect(src, `${file} must NEVER contain TMDB JWT bearer token`).not.toMatch(/eyJhbGciOiJIUzI1NiJ9\.[a-zA-Z0-9_-]+\./);
       expect(src, `${file} must NEVER contain x-client-secret`).not.toContain('x-client-secret');
       expect(src, `${file} must NEVER contain hardcoded Cashfree sandbox App ID`).not.toMatch(
         /\bTEST[0-9a-f]{16,}\b/i,
@@ -134,16 +136,18 @@ describe('Cashfree mobile security & UI guardrails', () => {
     expect(bridgeSrc).toContain("TurboModuleRegistry.get('CashfreePgApi')");
   });
 
-  it('enforces zero drop shadows in SutraCashfreeCheckoutModal', () => {
-    const modalSrc = readFileSync(
-      resolve(MOBILE_ROOT, 'src/components/SutraCashfreeCheckoutModal.tsx'),
-      'utf8',
-    );
-    expect(modalSrc).not.toMatch(/shadowOpacity\s*:/);
-    expect(modalSrc).not.toMatch(/shadowRadius\s*:/);
-    expect(modalSrc).not.toMatch(/shadowOffset\s*:/);
-    expect(modalSrc).not.toMatch(/boxShadow\s*:/);
-    expect(modalSrc).not.toMatch(/textShadow/);
-    expect(modalSrc.match(/elevation\s*:\s*[1-9]/)).toBeNull();
+  it('enforces zero drop shadows in SutraCashfreeCheckoutModal and KochiMetroScreen', () => {
+    for (const rel of [
+      'src/components/SutraCashfreeCheckoutModal.tsx',
+      'src/screens/KochiMetroScreen.tsx',
+    ]) {
+      const src = readFileSync(resolve(MOBILE_ROOT, rel), 'utf8');
+      expect(src, `${rel} shadowOpacity`).not.toMatch(/shadowOpacity\s*:/);
+      expect(src, `${rel} shadowRadius`).not.toMatch(/shadowRadius\s*:/);
+      expect(src, `${rel} shadowOffset`).not.toMatch(/shadowOffset\s*:/);
+      expect(src, `${rel} boxShadow`).not.toMatch(/boxShadow\s*:/);
+      expect(src, `${rel} textShadow`).not.toMatch(/textShadow/);
+      expect(src.match(/elevation\s*:\s*[1-9]/), `${rel} elevation`).toBeNull();
+    }
   });
 });

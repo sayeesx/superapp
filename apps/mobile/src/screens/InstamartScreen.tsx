@@ -335,14 +335,20 @@ export function InstamartScreen() {
         createServerBooking: async () => {
           const currentUser = useSessionStore.getState().user;
           if (!currentUser) throw new Error('Sign in required to place your Instamart order.');
-          const searchRes = await mobileApiRequest<{ comparableQuotes: Array<{ id: string }> }>(
-            '/searches',
-            {
-              method: 'POST',
-              body: { categoryCode: 'shopping' },
-            },
-          );
-          const quoteId = searchRes.comparableQuotes?.[0]?.id;
+          const searchRes = await mobileApiRequest<{
+            comparableQuotes?: Array<{ id: string; supportsHostedCheckout?: boolean }>;
+            externalHandoffs?: Array<{ id: string; supportsHostedCheckout?: boolean }>;
+            hostedCheckoutQuotes?: Array<{ id: string; supportsHostedCheckout?: boolean }>;
+          }>('/searches', {
+            method: 'POST',
+            body: { categoryCode: 'shopping' },
+          });
+          const allShopQuotes = [
+            ...(searchRes.hostedCheckoutQuotes || []),
+            ...(searchRes.comparableQuotes || []),
+            ...(searchRes.externalHandoffs || []),
+          ];
+          const quoteId = allShopQuotes.find((q) => q.supportsHostedCheckout !== false)?.id;
           if (!quoteId) throw new Error('Instamart store quote unavailable.');
 
           const booking = await mobileApiRequest<{
