@@ -312,6 +312,7 @@ export default function MobileHomeScreen() {
               ? openCategory(activeHeaderTab)
               : router.push('/search')
           }
+          onPressVoice={() => router.push({ pathname: '/(tabs)/ai', params: { voice: '1' } })}
           onPressRides={() => openCategory('mobility')}
         >
           <View style={styles.careemGrid}>
@@ -480,33 +481,40 @@ export default function MobileHomeScreen() {
                   accessibilityLabel={`Explore flight ${f.from} to ${f.to}`}
                   onPress={() => openCategory('travel_flight')}
                   style={({ pressed }) => [
-                    styles.flightDealCard,
+                    styles.flightDealOuter,
                     { width: flightDealW },
                     pressed && styles.pressed,
                   ]}
                 >
-                  <View style={styles.flightDealTop}>
-                    <View style={styles.flightCodeRow}>
-                      <Text style={styles.flightCode}>{f.from}</Text>
-                      <Ionicons name="airplane" size={12} color="#0284C7" />
-                      <Text style={styles.flightCode}>{f.to}</Text>
+                  <LinearGradient
+                    colors={['#FFFFFF', '#F5F9FF']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.flightDealCard}
+                  >
+                    <View style={styles.flightDealTop}>
+                      <View style={styles.flightCodeRow}>
+                        <Text style={styles.flightCode}>{f.from}</Text>
+                        <Ionicons name="airplane" size={12} color="#0284C7" />
+                        <Text style={styles.flightCode}>{f.to}</Text>
+                      </View>
+                      <Text style={styles.flightDealStops}>{f.stops}</Text>
                     </View>
-                    <Text style={styles.flightDealStops}>{f.stops}</Text>
-                  </View>
-                  <Text style={styles.flightDealCity} numberOfLines={1}>
-                    {f.cityTo} • {f.duration}
-                  </Text>
-                  <View style={styles.flightDealBottom}>
-                    <View style={styles.flightDealCarrierRow}>
-                      <Image
-                        source={getAirlineTailAsset(f.airline)}
-                        style={styles.flightDealTail}
-                        resizeMode="contain"
-                      />
-                      <Text style={styles.flightDealAirline}>{f.airline}</Text>
+                    <Text style={styles.flightDealCity} numberOfLines={1}>
+                      {f.cityTo} • {f.duration}
+                    </Text>
+                    <View style={styles.flightDealBottom}>
+                      <View style={styles.flightDealCarrierRow}>
+                        <Image
+                          source={getAirlineTailAsset(f.airline)}
+                          style={styles.flightDealTail}
+                          resizeMode="contain"
+                        />
+                        <Text style={styles.flightDealAirline}>{f.airline}</Text>
+                      </View>
+                      <Text style={styles.flightDealPrice}>{formatInrFromMinor(f.priceMinor)}</Text>
                     </View>
-                    <Text style={styles.flightDealPrice}>{formatInrFromMinor(f.priceMinor)}</Text>
-                  </View>
+                  </LinearGradient>
                 </Pressable>
               ))}
             </ScrollView>
@@ -529,14 +537,12 @@ export default function MobileHomeScreen() {
                   pressed && { backgroundColor: '#F1F5F9' },
                 ]}
               >
-                <View style={styles.savedLogoFrame}>
-                  <Image
-                    source={dest.logo}
-                    style={styles.savedLogoImg}
-                    resizeMode="contain"
-                    accessibilityLabel={`${dest.name} logo`}
-                  />
-                </View>
+                <Image
+                  source={dest.logo}
+                  style={styles.savedLogoRaw}
+                  resizeMode="contain"
+                  accessibilityLabel={`${dest.name} logo`}
+                />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.savedTitle}>{dest.name}</Text>
                   <Text style={styles.savedSub}>{dest.sub}</Text>
@@ -736,12 +742,13 @@ const styles = StyleSheet.create({
   movieSubBelow: { color: '#64748B', fontSize: 11, fontFamily: 'Manrope_500Medium' },
 
   flightStripRow: { gap: 11, paddingHorizontal: 16 },
-  flightDealCard: {
-    width: 222,
-    backgroundColor: '#F8FAFC',
+  flightDealOuter: {
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E2E9F3',
+    overflow: 'hidden',
+  },
+  flightDealCard: {
     padding: 13,
     gap: 6,
   },
@@ -765,27 +772,19 @@ const styles = StyleSheet.create({
   flightDealPrice: { fontSize: 15.5, fontFamily: 'Manrope_800ExtraBold', color: '#0F172A', fontVariant: ['tabular-nums'] },
 
   savedCard: {
-    backgroundColor: '#F8F9FA',
-    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#ECEEF2',
+    borderColor: '#E7EBF1',
     overflow: 'hidden',
   },
-  placeHeaderStrip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 13, paddingVertical: 8 },
+  placeHeaderStrip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8 },
   placeHeaderText: { fontSize: 11, fontFamily: 'Manrope_700Bold', flex: 1 },
-  savedRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 13, paddingVertical: 12, gap: 10 },
-  savedLogoFrame: {
-    width: 48,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#E5E8ED',
-    padding: 4,
+  savedRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 13, gap: 12 },
+  savedLogoRaw: {
+    width: 44,
+    height: 30,
   },
-  savedLogoImg: { width: '100%', height: '100%' },
   savedTitle: { fontSize: 13.5, fontFamily: 'Manrope_700Bold', color: '#111418' },
   savedSub: { fontSize: 11.5, fontFamily: 'Manrope_400Regular', color: '#646E7D', marginTop: 1 },
   rideNowChip: { backgroundColor: '#111418', borderRadius: 99, paddingHorizontal: 11, paddingVertical: 5 },

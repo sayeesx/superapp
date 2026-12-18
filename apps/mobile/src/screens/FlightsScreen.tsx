@@ -791,18 +791,22 @@ export function FlightsScreen() {
                 : q.amountMinor + activeTier.extraMinor * passengers;
 
               return (
-                <View key={q.id} style={styles.ixigoCard}>
-                  {/* Top Row: Large Real Aeroplane Tail + Airline Name & Flight Code */}
+                <LinearGradient
+                  key={q.id}
+                  colors={['#FFFFFF', '#FAFBFD']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.ixigoCard}
+                >
+                  {/* Top Row: Large Real Aeroplane Tail (Zero Container Box) + Airline Name & Flight Code */}
                   <View style={styles.ixigoTopRow}>
                     <View style={styles.ixigoCarrierLeft}>
-                      <View style={[styles.tailFrame, { width: rs(50), height: rs(50) }]}>
-                        <Image
-                          source={tailImg}
-                          style={{ width: rs(44), height: rs(44) }}
-                          resizeMode="contain"
-                          accessibilityLabel={`${airlineName} aircraft tail`}
-                        />
-                      </View>
+                      <Image
+                        source={tailImg}
+                        style={{ width: rs(48), height: rs(48) }}
+                        resizeMode="contain"
+                        accessibilityLabel={`${airlineName} aircraft tail`}
+                      />
                       <View style={{ gap: 2 }}>
                         <Text style={styles.ixigoAirlineName} numberOfLines={1}>
                           {airlineName}
@@ -963,7 +967,7 @@ export function FlightsScreen() {
                       <Text style={styles.ixigoBookBtnText}>Book</Text>
                     </Pressable>
                   </View>
-                </View>
+                </LinearGradient>
               );
             })}
         </View>
@@ -1006,14 +1010,12 @@ export function FlightsScreen() {
                   pressed && { backgroundColor: '#EFF6FF' },
                 ]}
               >
-                <View style={styles.airportLogoFrame}>
-                  <Image
-                    source={AIRPORT_LOGOS[ap.code]!}
-                    style={styles.airportLogoImg}
-                    resizeMode="contain"
-                    accessibilityLabel={`${ap.airport} logo`}
-                  />
-                </View>
+                <Image
+                  source={AIRPORT_LOGOS[ap.code]!}
+                  style={styles.airportLogoRaw}
+                  resizeMode="contain"
+                  accessibilityLabel={`${ap.airport} logo`}
+                />
                 <View style={{ flex: 1 }}>
                   <View style={styles.airportItemTop}>
                     <Text style={styles.airportItemCity}>{ap.city}</Text>
@@ -1431,11 +1433,10 @@ const styles = StyleSheet.create({
 
   // Ixigo Search Result Flight Card (Flat, Zero Shadows, Real Aeroplane Tail)
   ixigoCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    padding: 13,
+    borderColor: '#E3E9F2',
+    padding: 14,
     gap: 11,
   },
   ixigoTopRow: {
@@ -1607,18 +1608,10 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
     backgroundColor: '#FFFFFF',
   },
-  airportLogoFrame: {
-    width: 54,
-    height: 44,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 4,
+  airportLogoRaw: {
+    width: 50,
+    height: 36,
   },
-  airportLogoImg: { width: '100%', height: '100%' },
   airportItemTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   airportCodeInline: { fontSize: 12, fontFamily: 'Manrope_800ExtraBold', color: '#0369A1' },
   airportItemCity: { fontSize: 14.5, fontFamily: 'Manrope_800ExtraBold', color: '#0F172A' },

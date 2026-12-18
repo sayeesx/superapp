@@ -257,19 +257,23 @@ export default function MobileOffersScreen() {
             })}
           </ScrollView>
 
-          {/* Coupon Cards (Flat, Zero Shadows) */}
+          {/* Polished Tonal Coupon Cards (Zero Shadows, Pure Borderless Logos) */}
           {filteredOffers.map((offer) => {
             const isApplied = Boolean(appliedCodes[offer.code]);
             return (
-              <View key={offer.id} style={styles.offerCard}>
+              <LinearGradient
+                key={offer.id}
+                colors={['#FFFFFF', '#FAFBFD']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.offerCard}
+              >
                 <View style={styles.offerTop}>
-                  <View style={styles.offerIconBox}>
-                    <Image
-                      source={offer.logo}
-                      style={styles.offerLogoImg}
-                      resizeMode="contain"
-                    />
-                  </View>
+                  <Image
+                    source={offer.logo}
+                    style={styles.offerLogoRaw}
+                    resizeMode="contain"
+                  />
                   <View style={{ flex: 1, gap: 3 }}>
                     <View style={styles.rowBetween}>
                       <Text style={styles.offerBadgeText}>{offer.badge}</Text>
@@ -308,7 +312,7 @@ export default function MobileOffersScreen() {
                     <Text style={styles.useOfferText}>Use Offer →</Text>
                   </Pressable>
                 </View>
-              </View>
+              </LinearGradient>
             );
           })}
         </View>
@@ -387,26 +391,14 @@ const styles = StyleSheet.create({
   toastText: { flex: 1, fontSize: 12, fontFamily: 'Manrope_700Bold', color: '#047857' },
 
   offerCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#E5E8ED',
-    padding: 14,
-    gap: 11,
+    borderColor: '#E5E9F1',
+    padding: 15,
+    gap: 12,
   },
-  offerTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 11 },
-  offerIconBox: {
-    width: 50,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E8ED',
-    padding: 5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  offerLogoImg: { width: '100%', height: '100%' },
+  offerTop: { flexDirection: 'row', alignItems: 'center', gap: 13 },
+  offerLogoRaw: { width: 46, height: 32 },
   offerBadgeText: { fontSize: 10.5, fontFamily: 'Manrope_800ExtraBold', color: '#C2410C', letterSpacing: 0.4 },
   validText: { fontSize: 10.5, fontFamily: 'Manrope_500Medium', color: '#64748B' },
   offerTitle: { fontSize: 14.5, fontFamily: 'Manrope_800ExtraBold', color: '#111418' },

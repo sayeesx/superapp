@@ -13,6 +13,9 @@
     },
     "android": {
       "package": "in.sutra.superapp",
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#FAF8F5"
       }
@@ -20,7 +23,14 @@
     "plugins": [
       "expo-router",
       "expo-status-bar",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow Sutra to use your microphone for voice commands and live speech-to-text.",
+          "speechRecognitionPermission": "Allow Sutra to recognize your speech to search flights, movies, rides, and food."
+        }
+      ]
     ]
   }
 }

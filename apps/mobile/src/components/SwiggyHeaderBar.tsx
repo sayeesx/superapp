@@ -606,6 +606,7 @@ export function SwiggySeamlessGradientHero({
   city,
   area,
   onPressSearch,
+  onPressVoice,
   onPressRides,
   children,
 }: {
@@ -615,6 +616,7 @@ export function SwiggySeamlessGradientHero({
   city: string;
   area: string;
   onPressSearch: () => void;
+  onPressVoice?: () => void;
   onPressRides: () => void;
   children: React.ReactNode;
 }) {
@@ -684,7 +686,22 @@ export function SwiggySeamlessGradientHero({
               <Text style={styles.cursor}>|</Text>
             </Text>
             <View style={styles.searchDivider} />
-            <Ionicons name="mic-outline" size={rs(17)} color="#6B7280" />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Voice search with Sutra AI"
+              hitSlop={10}
+              onPress={(e) => {
+                e.stopPropagation();
+                triggerSelectionHaptic();
+                if (onPressVoice) {
+                  onPressVoice();
+                } else {
+                  onPressSearch();
+                }
+              }}
+            >
+              <Ionicons name="mic-outline" size={rs(18)} color="#4B5563" />
+            </Pressable>
           </Pressable>
         )}
       </View>

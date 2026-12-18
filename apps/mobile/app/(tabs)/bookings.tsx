@@ -183,13 +183,11 @@ export default function MobileBookingsScreen() {
                     <View style={styles.ticketTop}>
                       <View style={styles.rowBetween}>
                         <View style={styles.ticketBrandRow}>
-                          <View style={styles.ticketLogoBox}>
-                            <Image
-                              source={getCompanyLogo(`${b.title} ${b.providerName}`)}
-                              style={styles.ticketLogoImg}
-                              resizeMode="contain"
-                            />
-                          </View>
+                          <Image
+                            source={getCompanyLogo(`${b.title} ${b.providerName}`)}
+                            style={styles.ticketLogoRaw}
+                            resizeMode="contain"
+                          />
                           <Text style={styles.providerMeta} numberOfLines={1}>{b.providerName}</Text>
                         </View>
                         <View style={styles.statusInline}>
@@ -292,26 +290,15 @@ const styles = StyleSheet.create({
 
   ticketCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: '#E5E8ED',
+    borderColor: '#E6EAF1',
     overflow: 'hidden',
   },
   ticketTop: { padding: 15, gap: 6 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  ticketBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
-  ticketLogoBox: {
-    width: 34,
-    height: 26,
-    borderRadius: 6,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E5E8ED',
-    padding: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ticketLogoImg: { width: '100%', height: '100%' },
+  ticketBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1 },
+  ticketLogoRaw: { width: 34, height: 24 },
   providerMeta: { fontSize: 11.5, fontFamily: 'Manrope_700Bold', color: '#64748B', flexShrink: 1 },
   statusInline: {
     flexDirection: 'row',

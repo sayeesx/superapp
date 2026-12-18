@@ -1,9 +1,10 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
   type ImageSourcePropType,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -12,8 +13,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { formatInrFromMinor } from '@sutra/design-system';
@@ -28,6 +30,7 @@ import {
 import { useSessionStore } from '../../src/store/session.store';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../../src/lib/haptics';
 import { useResponsive } from '../../src/lib/responsive';
+import { VoiceRippleSheet } from '../../src/components/VoiceRippleSheet';
 
 interface AgentActionCard {
   id: string;
@@ -49,6 +52,13 @@ interface AgentMessage {
   followUps?: string[];
 }
 
+interface SavedThread {
+  id: string;
+  title: string;
+  messages: AgentMessage[];
+  updatedAt: string;
+}
+
 interface GlobalSearchIntent {
   categoryCode: string;
   title: string;
@@ -61,7 +71,18 @@ interface StarterCard {
   title: string;
   prompt: string;
   logo: ImageSourcePropType;
+  gradient: readonly [string, string, string];
+  borderColor: string;
+  titleColor: string;
 }
+
+const AGENT_MODES = [
+  { id: 'auto', label: 'Sutra AI', desc: 'Smart routing across flights, movies, rides & dining' },
+  { id: 'travel', label: 'Sutra Travel', desc: 'Focused on domestic flights, rail, buses & hotels' },
+  { id: 'local', label: 'Sutra Local', desc: 'Focused on IMAX cinema, dining, rides & metro' },
+] as const;
+
+type AgentModeId = (typeof AGENT_MODES)[number]['id'];
 
 const STARTER_CARDS: StarterCard[] = [
   {
@@ -69,24 +90,36 @@ const STARTER_CARDS: StarterCard[] = [
     title: 'Compare flights',
     prompt: 'Cheapest non-stop flights COK to BLR this week',
     logo: AIRLINE_TAIL_ICONS['6E'],
+    gradient: ['#EAF3FF', '#DBEAFE', '#F5F9FF'],
+    borderColor: '#C7DDFC',
+    titleColor: '#0C2D57',
   },
   {
     id: 'starter-movies',
     title: 'Movies & IMAX',
     prompt: 'Dec 2026 Malayalam & Hollywood IMAX showtimes',
     logo: BRAND_LOGOS.pvr,
+    gradient: ['#FDF2F8', '#FCE4F1', '#FFF8FC'],
+    borderColor: '#F6CDE1',
+    titleColor: '#581234',
   },
   {
     id: 'starter-rides',
     title: 'Airport rides',
     prompt: 'Book an airport cab from MG Road right now',
     logo: BRAND_LOGOS.uber,
+    gradient: ['#ECFDF5', '#D6F5E8', '#F5FEFA'],
+    borderColor: '#BCEAD5',
+    titleColor: '#064E3B',
   },
   {
     id: 'starter-food',
     title: 'Order food',
     prompt: 'Top rated Malabar biryani kitchens under ₹300',
     logo: BRAND_LOGOS.swiggy,
+    gradient: ['#FFF7ED', '#FFECD4', '#FFFBF5'],
+    borderColor: '#FAD7B0',
+    titleColor: '#7C2D12',
   },
 ];
 
@@ -203,7 +236,10 @@ function buildAgentReply(
     lower.includes('mohanlal')
   ) {
     const mlMovies = FEATURED_MOVIES.filter((m) => m.industry === 'Malayalam');
-    steps.push(`Fetched Dec 2026 Malayalam releases in ${city}`, 'Checked PVR, Cinepolis & 4K Atmos slots');
+    steps.push(
+      `Fetched Dec 2026 Malayalam releases in ${city}`,
+      'Checked PVR, Cinepolis & 4K Atmos slots',
+    );
     text = `Top December 2026 Malayalam releases currently playing across ${city} cinemas:`;
     for (const m of mlMovies.slice(0, 3)) {
       actions.push({
@@ -351,6 +387,7 @@ function buildAgentReply(
 
 export default function MobileAiScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ voice?: string }>();
   const insets = useSafeAreaInsets();
   const { city } = useSessionStore();
   const { width, gutter, rs, rf } = useResponsive();
@@ -359,8 +396,20 @@ export default function MobileAiScreen() {
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
   const [chatHistory, setChatHistory] = useState<AgentMessage[]>([]);
+  const [savedThreads, setSavedThreads] = useState<SavedThread[]>([]);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [modePickerOpen, setModePickerOpen] = useState(false);
+  const [activeMode, setActiveMode] = useState<AgentModeId>('auto');
+  const [voiceOpen, setVoiceOpen] = useState(false);
 
+  const currentModeObj = AGENT_MODES.find((m) => m.id === activeMode) || AGENT_MODES[0]!;
   const starterCardWidth = Math.floor((width - gutter * 2 - 10) / 2);
+
+  useEffect(() => {
+    if (params.voice === '1') {
+      setVoiceOpen(true);
+    }
+  }, [params.voice]);
 
   async function sendPrompt(rawText?: string) {
     const text = (rawText ?? input).trim();
@@ -389,11 +438,30 @@ export default function MobileAiScreen() {
     }
   }
 
-  function handleResetThread() {
-    if (chatHistory.length === 0 || thinking) return;
+  function handleStartNewChat() {
+    if (thinking) return;
     triggerSelectionHaptic();
+    if (chatHistory.length > 0) {
+      const firstPrompt = chatHistory.find((m) => m.role === 'user')?.text || 'Saved session';
+      setSavedThreads((prev) => [
+        {
+          id: `th-${Date.now()}`,
+          title: firstPrompt,
+          messages: chatHistory,
+          updatedAt: 'Just now',
+        },
+        ...prev.slice(0, 7),
+      ]);
+    }
     setChatHistory([]);
     setInput('');
+    setDrawerOpen(false);
+  }
+
+  function handleOpenThread(thread: SavedThread) {
+    triggerSelectionHaptic();
+    setChatHistory(thread.messages);
+    setDrawerOpen(false);
   }
 
   function handleActionPress(action: AgentActionCard) {
@@ -410,342 +478,548 @@ export default function MobileAiScreen() {
     });
   }
 
+  const hasText = input.trim().length > 0;
+
   return (
-    <KeyboardAvoidingView
+    <LinearGradient
+      colors={['#F5F7FE', '#FAF8FE', '#FFFFFF', '#FFFFFF']}
+      locations={[0, 0.22, 0.56, 1]}
+      start={{ x: 0.2, y: 0 }}
+      end={{ x: 0.8, y: 1 }}
       style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 6 : 0}
     >
-      <StatusBar style="dark" />
-
-      {/* Clean Minimal Real-Agent Platform Top Bar (No Header Animation) */}
-      <View
-        style={[
-          styles.topBar,
-          {
-            paddingTop: Math.max(insets.top, 10) + 6,
-            paddingHorizontal: gutter,
-          },
-        ]}
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 6 : 0}
       >
-        <View style={styles.topBarLeft}>
-          <View style={[styles.brandGlyph, { width: rs(28), height: rs(28), borderRadius: rs(9) }]}>
-            <Ionicons name="sparkles" size={rs(14)} color="#FFFFFF" />
-          </View>
-          <View>
-            <Text style={[styles.topTitle, { fontSize: rf(15.5) }]}>Sutra Agent</Text>
-            <Text style={[styles.topCity, { fontSize: rf(11) }]}>{city} • Travel, Cinema &amp; Local</Text>
-          </View>
-        </View>
+        <StatusBar style="dark" />
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Start a new chat"
-          disabled={chatHistory.length === 0 || thinking}
-          onPress={handleResetThread}
-          style={({ pressed }) => [
-            styles.newChatBtn,
-            (chatHistory.length === 0 || thinking) && { opacity: 0.35 },
-            pressed && { opacity: 0.75 },
+        {/* ChatGPT-Style Minimal Top Header (Left Sidebar Menu • Center Model Selector • Right New Chat) */}
+        <View
+          style={[
+            styles.chatgptHeader,
+            {
+              paddingTop: Math.max(insets.top, 10) + 4,
+              paddingHorizontal: gutter,
+            },
           ]}
         >
-          <Ionicons name="create-outline" size={rs(18)} color="#111827" />
-        </Pressable>
-      </View>
-
-      {/* Main Agent Workspace / Conversation Feed */}
-      <ScrollView
-        ref={scrollRef}
-        style={styles.scroll}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingHorizontal: gutter },
-          chatHistory.length === 0 && styles.emptyScrollContent,
-        ]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {chatHistory.length === 0 ? (
-          <View style={styles.emptyStage}>
-            <View style={styles.emptyHeader}>
-              <Text style={[styles.emptyHeading, { fontSize: rf(22), lineHeight: rf(28) }]}>
-                What can I book for you?
-              </Text>
-              <Text style={[styles.emptySub, { fontSize: rf(13), lineHeight: rf(19) }]}>
-                Search live routes, compare fares, pick cinema seats, or order in {city}.
-              </Text>
-            </View>
-
-            {/* 2x2 Real-Logo Agent Starter Grid */}
-            <View style={styles.starterGrid}>
-              {STARTER_CARDS.map((card) => (
-                <Pressable
-                  key={card.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={card.prompt}
-                  onPress={() => void sendPrompt(card.prompt)}
-                  style={({ pressed }) => [
-                    styles.starterCard,
-                    { width: starterCardWidth },
-                    pressed && styles.starterCardPressed,
-                  ]}
-                >
-                  <View style={styles.starterLogoFrame}>
-                    <Image source={card.logo} style={styles.starterLogo} resizeMode="contain" />
-                  </View>
-                  <Text style={[styles.starterTitle, { fontSize: rf(13) }]} numberOfLines={1}>
-                    {card.title}
-                  </Text>
-                  <Text
-                    style={[styles.starterPrompt, { fontSize: rf(11.5), lineHeight: rf(16) }]}
-                    numberOfLines={2}
-                  >
-                    {card.prompt}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-
-            {/* Subtle Additional Suggestions */}
-            <View style={styles.extraList}>
-              {EXTRA_PROMPTS.map((item) => (
-                <Pressable
-                  key={item}
-                  accessibilityRole="button"
-                  accessibilityLabel={item}
-                  onPress={() => void sendPrompt(item)}
-                  style={({ pressed }) => [styles.extraRow, pressed && { opacity: 0.75 }]}
-                >
-                  <Ionicons name="return-down-forward-outline" size={14} color="#64748B" />
-                  <Text style={[styles.extraText, { fontSize: rf(12.5) }]} numberOfLines={1}>
-                    {item}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-        ) : (
-          <View style={styles.threadWrap}>
-            {chatHistory.map((msg, idx) => {
-              const isUser = msg.role === 'user';
-              const isLatest = idx === chatHistory.length - 1;
-
-              if (isUser) {
-                return (
-                  <View key={msg.id} style={styles.userTurn}>
-                    <View style={styles.userPill}>
-                      <Text style={[styles.userText, { fontSize: rf(13.5), lineHeight: rf(19.5) }]}>
-                        {msg.text}
-                      </Text>
-                    </View>
-                  </View>
-                );
-              }
-
-              return (
-                <View key={msg.id} style={styles.agentTurn}>
-                  {/* Tool Execution Trace Steps */}
-                  {msg.steps && msg.steps.length > 0 && (
-                    <View style={styles.stepsBlock}>
-                      {msg.steps.map((step) => (
-                        <View key={step} style={styles.stepRow}>
-                          <Ionicons name="checkmark-circle-outline" size={13} color="#64748B" />
-                          <Text style={[styles.stepText, { fontSize: rf(11.5) }]} numberOfLines={1}>
-                            {step}
-                          </Text>
-                        </View>
-                      ))}
-                    </View>
-                  )}
-
-                  {/* Full-Width Editorial Agent Reply */}
-                  <Text style={[styles.agentText, { fontSize: rf(14), lineHeight: rf(21) }]}>
-                    {msg.text}
-                  </Text>
-
-                  {msg.bullets && msg.bullets.length > 0 && (
-                    <View style={styles.bulletsBlock}>
-                      {msg.bullets.map((bullet) => (
-                        <View key={bullet} style={styles.bulletRow}>
-                          <View style={styles.bulletDot} />
-                          <Text
-                            style={[styles.bulletText, { fontSize: rf(13), lineHeight: rf(19) }]}
-                          >
-                            {bullet}
-                          </Text>
-                        </View>
-                      ))}
-                    </View>
-                  )}
-
-                  {/* Interactive Tool Result Cards with Official Logos */}
-                  {msg.actions && msg.actions.length > 0 && (
-                    <View style={styles.actionsWrap}>
-                      {msg.actions.map((act) => (
-                        <Pressable
-                          key={act.id}
-                          accessibilityRole="button"
-                          accessibilityLabel={act.label}
-                          onPress={() => handleActionPress(act)}
-                          style={({ pressed }) => [
-                            styles.actionCard,
-                            pressed && styles.actionCardPressed,
-                          ]}
-                        >
-                          <View style={styles.actionLogoWrap}>
-                            <Image source={act.logo} style={styles.actionLogo} resizeMode="contain" />
-                          </View>
-                          <View style={{ flex: 1, gap: 2 }}>
-                            <Text style={[styles.actionTitle, { fontSize: rf(13) }]} numberOfLines={1}>
-                              {act.label}
-                            </Text>
-                            <Text style={[styles.actionSub, { fontSize: rf(11.5) }]} numberOfLines={1}>
-                              {act.subtitle}
-                            </Text>
-                          </View>
-                          <View style={styles.actionRight}>
-                            <Text style={[styles.actionMeta, { fontSize: rf(11.5) }]}>
-                              {act.meta}
-                            </Text>
-                            <Ionicons name="chevron-forward" size={15} color="#94A3B8" />
-                          </View>
-                        </Pressable>
-                      ))}
-                    </View>
-                  )}
-
-                  {/* Contextual Follow-Up Suggestions */}
-                  {isLatest && !thinking && msg.followUps && msg.followUps.length > 0 && (
-                    <View style={styles.followUpsWrap}>
-                      <Text style={[styles.followUpHeading, { fontSize: rf(11) }]}>Follow up</Text>
-                      {msg.followUps.map((q) => (
-                        <Pressable
-                          key={q}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Follow up: ${q}`}
-                          onPress={() => void sendPrompt(q)}
-                          style={({ pressed }) => [styles.followUpRow, pressed && { opacity: 0.7 }]}
-                        >
-                          <Ionicons name="return-down-forward-outline" size={14} color="#64748B" />
-                          <Text style={[styles.followUpText, { fontSize: rf(12.5) }]} numberOfLines={1}>
-                            {q}
-                          </Text>
-                        </Pressable>
-                      ))}
-                    </View>
-                  )}
-                </View>
-              );
-            })}
-
-            {thinking && (
-              <View style={styles.thinkingRow}>
-                <ActivityIndicator size="small" color="#111827" />
-                <Text style={[styles.thinkingText, { fontSize: rf(12.5) }]}>
-                  Searching routes &amp; inventory in {city}...
-                </Text>
-              </View>
-            )}
-          </View>
-        )}
-      </ScrollView>
-
-      {/* Sleek Floating Pill Agent Composer */}
-      <View style={[styles.composerDock, { paddingHorizontal: gutter }]}>
-        <View style={styles.composerPill}>
-          <TextInput
-            accessibilityLabel="Message Sutra Agent"
-            value={input}
-            onChangeText={setInput}
-            onSubmitEditing={() => void sendPrompt()}
-            returnKeyType="send"
-            multiline
-            maxLength={320}
-            placeholder={`Ask Sutra Agent in ${city}...`}
-            placeholderTextColor="#8B95A5"
-            style={[styles.composerInput, { fontSize: rf(13.5) }]}
-          />
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Send message"
-            disabled={!input.trim() || thinking}
-            onPress={() => void sendPrompt()}
+            accessibilityLabel="Open recent chats"
+            onPress={() => {
+              triggerSelectionHaptic();
+              setDrawerOpen(true);
+            }}
+            style={({ pressed }) => [styles.headerIconHit, pressed && { opacity: 0.6 }]}
+          >
+            {/* Authentic ChatGPT Two-Bar Sidebar Icon */}
+            <View style={styles.chatgptMenuBars}>
+              <View style={styles.menuBarLong} />
+              <View style={styles.menuBarShort} />
+            </View>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Switch AI mode, currently ${currentModeObj.label}`}
+            onPress={() => {
+              triggerSelectionHaptic();
+              setModePickerOpen(true);
+            }}
+            style={({ pressed }) => [styles.modelPill, pressed && { opacity: 0.72 }]}
+          >
+            <Text style={[styles.modelTitle, { fontSize: rf(16) }]}>{currentModeObj.label}</Text>
+            <Ionicons name="chevron-down" size={14} color="#64748B" />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="New chat"
+            onPress={handleStartNewChat}
             style={({ pressed }) => [
-              styles.sendBtn,
-              (!input.trim() || thinking) && styles.sendBtnDisabled,
-              pressed && { opacity: 0.85 },
+              styles.headerIconHit,
+              { alignItems: 'flex-end' },
+              pressed && { opacity: 0.6 },
             ]}
           >
-            <Ionicons name="arrow-up" size={17} color="#FFFFFF" />
+            <Ionicons name="create-outline" size={rs(21)} color="#0F172A" />
           </Pressable>
         </View>
-      </View>
-    </KeyboardAvoidingView>
+
+        {/* Main Workspace / Conversation Thread */}
+        <ScrollView
+          ref={scrollRef}
+          style={styles.scroll}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingHorizontal: gutter },
+            chatHistory.length === 0 && styles.emptyScrollContent,
+          ]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {chatHistory.length === 0 ? (
+            <View style={styles.emptyStage}>
+              <View style={styles.emptyHeader}>
+                <Text style={[styles.emptyHeading, { fontSize: rf(23), lineHeight: rf(29) }]}>
+                  What can I help with?
+                </Text>
+                <Text style={[styles.emptySub, { fontSize: rf(12.5), lineHeight: rf(18) }]}>
+                  Speak or ask for flights, cinema, rides &amp; dining in {city}
+                </Text>
+              </View>
+
+              {/* 4 Gradient Starter Boxes — ZERO Box/Container Backgrounds Around Logos */}
+              <View style={styles.starterGrid}>
+                {STARTER_CARDS.map((card) => (
+                  <Pressable
+                    key={card.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={card.prompt}
+                    onPress={() => void sendPrompt(card.prompt)}
+                    style={({ pressed }) => [
+                      styles.starterOuter,
+                      { width: starterCardWidth, borderColor: card.borderColor },
+                      pressed && styles.cardPressed,
+                    ]}
+                  >
+                    <LinearGradient
+                      colors={card.gradient}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={styles.starterGradient}
+                    >
+                      <Image
+                        source={card.logo}
+                        style={styles.starterLogoRaw}
+                        resizeMode="contain"
+                      />
+                      <Text
+                        style={[
+                          styles.starterTitle,
+                          { fontSize: rf(13.5), color: card.titleColor },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {card.title}
+                      </Text>
+                      <Text
+                        style={[styles.starterPrompt, { fontSize: rf(11.5), lineHeight: rf(15.5) }]}
+                        numberOfLines={2}
+                      >
+                        {card.prompt}
+                      </Text>
+                    </LinearGradient>
+                  </Pressable>
+                ))}
+              </View>
+
+              {/* Additional Suggestions */}
+              <View style={styles.extraList}>
+                {EXTRA_PROMPTS.map((item) => (
+                  <Pressable
+                    key={item}
+                    accessibilityRole="button"
+                    accessibilityLabel={item}
+                    onPress={() => void sendPrompt(item)}
+                    style={({ pressed }) => [styles.extraRow, pressed && { opacity: 0.7 }]}
+                  >
+                    <Ionicons name="return-down-forward-outline" size={14} color="#64748B" />
+                    <Text style={[styles.extraText, { fontSize: rf(12.5) }]} numberOfLines={1}>
+                      {item}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ) : (
+            <View style={styles.threadWrap}>
+              {chatHistory.map((msg, idx) => {
+                const isUser = msg.role === 'user';
+                const isLatest = idx === chatHistory.length - 1;
+
+                if (isUser) {
+                  return (
+                    <View key={msg.id} style={styles.userTurn}>
+                      <LinearGradient
+                        colors={['#1E293B', '#0F172A']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={styles.userPill}
+                      >
+                        <Text style={[styles.userText, { fontSize: rf(13.5), lineHeight: rf(19.5) }]}>
+                          {msg.text}
+                        </Text>
+                      </LinearGradient>
+                    </View>
+                  );
+                }
+
+                return (
+                  <View key={msg.id} style={styles.agentTurn}>
+                    {msg.steps && msg.steps.length > 0 && (
+                      <View style={styles.stepsBlock}>
+                        {msg.steps.map((step) => (
+                          <View key={step} style={styles.stepRow}>
+                            <Ionicons name="checkmark-circle-outline" size={13} color="#64748B" />
+                            <Text style={[styles.stepText, { fontSize: rf(11.5) }]} numberOfLines={1}>
+                              {step}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    )}
+
+                    <Text style={[styles.agentText, { fontSize: rf(14), lineHeight: rf(21) }]}>
+                      {msg.text}
+                    </Text>
+
+                    {msg.bullets && msg.bullets.length > 0 && (
+                      <View style={styles.bulletsBlock}>
+                        {msg.bullets.map((bullet) => (
+                          <View key={bullet} style={styles.bulletRow}>
+                            <View style={styles.bulletDot} />
+                            <Text
+                              style={[styles.bulletText, { fontSize: rf(13), lineHeight: rf(19) }]}
+                            >
+                              {bullet}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    )}
+
+                    {/* Smooth Gradient Result Cards — Pure Borderless Logos */}
+                    {msg.actions && msg.actions.length > 0 && (
+                      <View style={styles.actionsWrap}>
+                        {msg.actions.map((act) => (
+                          <Pressable
+                            key={act.id}
+                            accessibilityRole="button"
+                            accessibilityLabel={act.label}
+                            onPress={() => handleActionPress(act)}
+                            style={({ pressed }) => [
+                              styles.actionOuter,
+                              pressed && styles.cardPressed,
+                            ]}
+                          >
+                            <LinearGradient
+                              colors={['#FFFFFF', '#F8FAFC']}
+                              start={{ x: 0, y: 0 }}
+                              end={{ x: 1, y: 1 }}
+                              style={styles.actionCard}
+                            >
+                              <Image
+                                source={act.logo}
+                                style={styles.actionLogoRaw}
+                                resizeMode="contain"
+                              />
+                              <View style={{ flex: 1, gap: 2 }}>
+                                <Text
+                                  style={[styles.actionTitle, { fontSize: rf(13.5) }]}
+                                  numberOfLines={1}
+                                >
+                                  {act.label}
+                                </Text>
+                                <Text
+                                  style={[styles.actionSub, { fontSize: rf(11.5) }]}
+                                  numberOfLines={1}
+                                >
+                                  {act.subtitle}
+                                </Text>
+                              </View>
+                              <View style={styles.actionRight}>
+                                <Text style={[styles.actionMeta, { fontSize: rf(11.5) }]}>
+                                  {act.meta}
+                                </Text>
+                                <Ionicons name="chevron-forward" size={15} color="#94A3B8" />
+                              </View>
+                            </LinearGradient>
+                          </Pressable>
+                        ))}
+                      </View>
+                    )}
+
+                    {isLatest && !thinking && msg.followUps && msg.followUps.length > 0 && (
+                      <View style={styles.followUpsWrap}>
+                        <Text style={[styles.followUpHeading, { fontSize: rf(10.5) }]}>
+                          Follow up
+                        </Text>
+                        {msg.followUps.map((q) => (
+                          <Pressable
+                            key={q}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Follow up: ${q}`}
+                            onPress={() => void sendPrompt(q)}
+                            style={({ pressed }) => [styles.followUpRow, pressed && { opacity: 0.7 }]}
+                          >
+                            <Ionicons name="return-down-forward-outline" size={14} color="#64748B" />
+                            <Text style={[styles.followUpText, { fontSize: rf(12.5) }]} numberOfLines={1}>
+                              {q}
+                            </Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+
+              {thinking && (
+                <View style={styles.thinkingRow}>
+                  <ActivityIndicator size="small" color="#111827" />
+                  <Text style={[styles.thinkingText, { fontSize: rf(12.5) }]}>
+                    Searching live routes &amp; options in {city}...
+                  </Text>
+                </View>
+              )}
+            </View>
+          )}
+        </ScrollView>
+
+        {/* ChatGPT-Style Floating Composer with Real Speech-to-Text Voice Button */}
+        <View style={[styles.composerDock, { paddingHorizontal: gutter }]}>
+          <View style={styles.composerPill}>
+            <TextInput
+              accessibilityLabel="Message Sutra AI"
+              value={input}
+              onChangeText={setInput}
+              onSubmitEditing={() => void sendPrompt()}
+              returnKeyType="send"
+              multiline
+              maxLength={320}
+              placeholder="Ask anything"
+              placeholderTextColor="#8B95A5"
+              style={[styles.composerInput, { fontSize: rf(14) }]}
+            />
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Speak with live voice-to-text"
+              disabled={thinking}
+              onPress={() => {
+                triggerImpactHaptic('light');
+                setVoiceOpen(true);
+              }}
+              style={({ pressed }) => [styles.micInlineBtn, pressed && { opacity: 0.65 }]}
+            >
+              <Ionicons name="mic-outline" size={20} color="#334155" />
+            </Pressable>
+
+            {hasText ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Send message"
+                disabled={thinking}
+                onPress={() => void sendPrompt()}
+                style={({ pressed }) => [styles.sendBtn, pressed && { opacity: 0.85 }]}
+              >
+                <Ionicons name="arrow-up" size={17} color="#FFFFFF" />
+              </Pressable>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Start voice mode"
+                disabled={thinking}
+                onPress={() => {
+                  triggerImpactHaptic('light');
+                  setVoiceOpen(true);
+                }}
+                style={({ pressed }) => [styles.voiceOrbBtn, pressed && { opacity: 0.85 }]}
+              >
+                <Ionicons name="pulse" size={17} color="#FFFFFF" />
+              </Pressable>
+            )}
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+
+      {/* Real Native Speech-to-Text + Live Voice Ripple Modal */}
+      <VoiceRippleSheet
+        visible={voiceOpen}
+        city={city}
+        onClose={() => setVoiceOpen(false)}
+        onSubmitTranscript={(spoken) => {
+          setVoiceOpen(false);
+          void sendPrompt(spoken);
+        }}
+      />
+
+      {/* ChatGPT-Style Left Drawer Modal (Recent Threads & Workspaces) */}
+      <Modal
+        visible={drawerOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDrawerOpen(false)}
+      >
+        <View style={styles.modalBackdropRow}>
+          <LinearGradient
+            colors={['#FFFFFF', '#F8FAFD']}
+            style={[styles.drawerPanel, { paddingTop: Math.max(insets.top, 14) + 8 }]}
+          >
+            <View style={styles.drawerHeader}>
+              <Text style={[styles.drawerTitle, { fontSize: rf(16) }]}>Sutra AI</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close menu"
+                onPress={() => setDrawerOpen(false)}
+                style={styles.drawerCloseBtn}
+              >
+                <Ionicons name="close" size={18} color="#334155" />
+              </Pressable>
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={handleStartNewChat}
+              style={({ pressed }) => [styles.drawerNewBtn, pressed && { opacity: 0.8 }]}
+            >
+              <Ionicons name="create-outline" size={17} color="#0F172A" />
+              <Text style={[styles.drawerNewText, { fontSize: rf(13.5) }]}>New chat</Text>
+            </Pressable>
+
+            <Text style={styles.drawerSectionLabel}>RECENT CHATS</Text>
+            <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
+              {savedThreads.length === 0 ? (
+                <Text style={[styles.drawerEmpty, { fontSize: rf(12) }]}>
+                  Your recent conversations in this session will appear here.
+                </Text>
+              ) : (
+                savedThreads.map((th) => (
+                  <Pressable
+                    key={th.id}
+                    onPress={() => handleOpenThread(th)}
+                    style={({ pressed }) => [styles.drawerThreadRow, pressed && { opacity: 0.7 }]}
+                  >
+                    <Ionicons name="chatbubble-outline" size={14} color="#64748B" />
+                    <Text style={[styles.drawerThreadText, { fontSize: rf(13) }]} numberOfLines={1}>
+                      {th.title}
+                    </Text>
+                  </Pressable>
+                ))
+              )}
+            </ScrollView>
+
+            <View style={styles.drawerFooter}>
+              <Ionicons name="location-outline" size={14} color="#64748B" />
+              <Text style={[styles.drawerCityText, { fontSize: rf(12) }]}>Active city: {city}</Text>
+            </View>
+          </LinearGradient>
+          <Pressable style={{ flex: 1 }} onPress={() => setDrawerOpen(false)} />
+        </View>
+      </Modal>
+
+      {/* ChatGPT-Style Model / Focus Picker Popover */}
+      <Modal
+        visible={modePickerOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setModePickerOpen(false)}
+      >
+        <Pressable style={styles.popoverBackdrop} onPress={() => setModePickerOpen(false)}>
+          <View style={[styles.popoverCard, { marginTop: Math.max(insets.top, 14) + 52 }]}>
+            {AGENT_MODES.map((m) => {
+              const selected = m.id === activeMode;
+              return (
+                <Pressable
+                  key={m.id}
+                  onPress={() => {
+                    triggerSelectionHaptic();
+                    setActiveMode(m.id);
+                    setModePickerOpen(false);
+                  }}
+                  style={({ pressed }) => [
+                    styles.popoverRow,
+                    selected && styles.popoverRowActive,
+                    pressed && { opacity: 0.8 },
+                  ]}
+                >
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={[styles.popoverLabel, { fontSize: rf(13.5) }]}>{m.label}</Text>
+                    <Text style={[styles.popoverDesc, { fontSize: rf(11.5) }]}>{m.desc}</Text>
+                  </View>
+                  {selected && <Ionicons name="checkmark" size={18} color="#0F172A" />}
+                </Pressable>
+              );
+            })}
+          </View>
+        </Pressable>
+      </Modal>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#FFFFFF' },
+  root: { flex: 1 },
+  flex: { flex: 1 },
 
-  topBar: {
+  // Authentic ChatGPT Minimal Header
+  chatgptHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingBottom: 10,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#ECEEF2',
   },
-  topBarLeft: {
+  headerIconHit: {
+    width: 40,
+    height: 36,
+    justifyContent: 'center',
+  },
+  chatgptMenuBars: {
+    gap: 5,
+    alignItems: 'flex-start',
+  },
+  menuBarLong: {
+    width: 19,
+    height: 2,
+    borderRadius: 1.5,
+    backgroundColor: '#0F172A',
+  },
+  menuBarShort: {
+    width: 12,
+    height: 2,
+    borderRadius: 1.5,
+    backgroundColor: '#0F172A',
+  },
+  modelPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 99,
   },
-  brandGlyph: {
-    backgroundColor: '#111827',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  topTitle: {
+  modelTitle: {
     color: '#0F172A',
-    fontFamily: 'Manrope_800ExtraBold',
-    letterSpacing: -0.25,
-  },
-  topCity: {
-    color: '#64748B',
-    fontFamily: 'Manrope_500Medium',
-  },
-  newChatBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: '#F4F5F7',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    alignItems: 'center',
-    justifyContent: 'center',
+    fontFamily: 'Manrope_700Bold',
+    letterSpacing: -0.2,
   },
 
   scroll: { flex: 1 },
-  scrollContent: { paddingTop: 14, paddingBottom: 22 },
+  scrollContent: { paddingTop: 10, paddingBottom: 22 },
   emptyScrollContent: { flexGrow: 1, justifyContent: 'center' },
 
   emptyStage: {
     gap: 18,
-    paddingVertical: 12,
+    paddingVertical: 10,
   },
   emptyHeader: {
+    alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 2,
+    paddingHorizontal: 6,
   },
   emptyHeading: {
     color: '#0F172A',
     fontFamily: 'Manrope_800ExtraBold',
     letterSpacing: -0.45,
+    textAlign: 'center',
   },
   emptySub: {
     color: '#64748B',
     fontFamily: 'Manrope_500Medium',
+    textAlign: 'center',
   },
 
   starterGrid: {
@@ -753,45 +1027,38 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 10,
   },
-  starterCard: {
-    backgroundColor: '#FAFAFB',
+  starterOuter: {
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#E6E9EF',
-    borderRadius: 15,
-    padding: 12,
+    overflow: 'hidden',
+  },
+  starterGradient: {
+    padding: 13,
     gap: 6,
+    minHeight: 118,
+    justifyContent: 'space-between',
   },
-  starterCardPressed: {
-    backgroundColor: '#F1F3F7',
-    borderColor: '#D1D7E2',
-  },
-  starterLogoFrame: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E8EBF0',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 2,
-  },
-  starterLogo: {
-    width: 24,
-    height: 24,
+  starterLogoRaw: {
+    width: 34,
+    height: 26,
+    alignSelf: 'flex-start',
   },
   starterTitle: {
-    color: '#0F172A',
-    fontFamily: 'Manrope_700Bold',
+    fontFamily: 'Manrope_800ExtraBold',
+    letterSpacing: -0.2,
   },
   starterPrompt: {
-    color: '#64748B',
+    color: '#475569',
     fontFamily: 'Manrope_500Medium',
+  },
+  cardPressed: {
+    opacity: 0.92,
+    transform: [{ scale: 0.975 }],
   },
 
   extraList: {
     borderTopWidth: 1,
-    borderTopColor: '#EEF0F4',
+    borderTopColor: 'rgba(15, 23, 42, 0.06)',
     paddingTop: 6,
   },
   extraRow: {
@@ -815,10 +1082,9 @@ const styles = StyleSheet.create({
   },
   userPill: {
     maxWidth: '84%',
-    backgroundColor: '#111827',
-    borderRadius: 18,
-    borderBottomRightRadius: 5,
-    paddingHorizontal: 14,
+    borderRadius: 20,
+    borderBottomRightRadius: 6,
+    paddingHorizontal: 15,
     paddingVertical: 10,
   },
   userText: {
@@ -844,7 +1110,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Manrope_600SemiBold',
   },
   agentText: {
-    color: '#111827',
+    color: '#0F172A',
     fontFamily: 'Manrope_500Medium',
   },
   bulletsBlock: {
@@ -870,35 +1136,25 @@ const styles = StyleSheet.create({
   },
 
   actionsWrap: {
-    gap: 8,
+    gap: 9,
     marginTop: 2,
+  },
+  actionOuter: {
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E4E8F0',
+    overflow: 'hidden',
   },
   actionCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    backgroundColor: '#FAFAFB',
-    borderWidth: 1,
-    borderColor: '#E5E8EE',
-    borderRadius: 14,
-    padding: 11,
+    gap: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 12,
   },
-  actionCardPressed: {
-    backgroundColor: '#F1F3F7',
-  },
-  actionLogoWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E8EBF0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionLogo: {
-    width: 28,
-    height: 28,
+  actionLogoRaw: {
+    width: 34,
+    height: 26,
   },
   actionTitle: {
     color: '#0F172A',
@@ -914,14 +1170,14 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   actionMeta: {
-    color: '#111827',
+    color: '#0F172A',
     fontFamily: 'Manrope_700Bold',
   },
 
   followUpsWrap: {
     marginTop: 6,
     borderTopWidth: 1,
-    borderTopColor: '#EEF0F4',
+    borderTopColor: 'rgba(15, 23, 42, 0.07)',
     paddingTop: 10,
     gap: 2,
   },
@@ -956,42 +1212,167 @@ const styles = StyleSheet.create({
   },
 
   composerDock: {
-    paddingVertical: 9,
-    backgroundColor: '#FFFFFF',
-    borderTopWidth: 1,
-    borderTopColor: '#ECEEF2',
+    paddingTop: 6,
+    paddingBottom: 10,
+    backgroundColor: 'transparent',
   },
   composerPill: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: 8,
-    backgroundColor: '#F4F5F7',
+    gap: 6,
+    backgroundColor: '#F3F4F8',
     borderWidth: 1,
-    borderColor: '#E2E6EC',
-    borderRadius: 24,
-    paddingLeft: 15,
+    borderColor: '#E2E6EF',
+    borderRadius: 26,
+    paddingLeft: 16,
     paddingRight: 6,
     paddingVertical: 5,
   },
   composerInput: {
     flex: 1,
-    minHeight: 34,
+    minHeight: 36,
     maxHeight: 96,
-    paddingTop: Platform.OS === 'ios' ? 7 : 5,
-    paddingBottom: Platform.OS === 'ios' ? 7 : 5,
+    paddingTop: Platform.OS === 'ios' ? 8 : 6,
+    paddingBottom: Platform.OS === 'ios' ? 8 : 6,
     fontFamily: 'Manrope_500Medium',
     color: '#0F172A',
   },
-  sendBtn: {
+  micInlineBtn: {
     width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: '#111827',
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 1,
   },
-  sendBtnDisabled: {
-    backgroundColor: '#CBD5E1',
+  sendBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#0F172A',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  voiceOrbBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#0F172A',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // Drawer Modal
+  modalBackdropRow: {
+    flex: 1,
+    flexDirection: 'row',
+    backgroundColor: 'rgba(15, 23, 42, 0.36)',
+  },
+  drawerPanel: {
+    width: '78%',
+    maxWidth: 310,
+    paddingHorizontal: 16,
+    paddingBottom: 24,
+    gap: 14,
+  },
+  drawerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  drawerTitle: {
+    color: '#0F172A',
+    fontFamily: 'Manrope_800ExtraBold',
+  },
+  drawerCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  drawerNewBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+  },
+  drawerNewText: {
+    color: '#0F172A',
+    fontFamily: 'Manrope_700Bold',
+  },
+  drawerSectionLabel: {
+    fontSize: 10,
+    fontFamily: 'Manrope_800ExtraBold',
+    color: '#94A3B8',
+    letterSpacing: 0.7,
+  },
+  drawerEmpty: {
+    color: '#94A3B8',
+    fontFamily: 'Manrope_500Medium',
+    lineHeight: 18,
+  },
+  drawerThreadRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E2E8F0',
+  },
+  drawerThreadText: {
+    flex: 1,
+    color: '#1E293B',
+    fontFamily: 'Manrope_600SemiBold',
+  },
+  drawerFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+  },
+  drawerCityText: {
+    color: '#64748B',
+    fontFamily: 'Manrope_600SemiBold',
+  },
+
+  // Model Picker Popover
+  popoverBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.2)',
+    alignItems: 'center',
+  },
+  popoverCard: {
+    width: '82%',
+    maxWidth: 310,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 6,
+    gap: 2,
+  },
+  popoverRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  popoverRowActive: {
+    backgroundColor: '#F4F6FA',
+  },
+  popoverLabel: {
+    color: '#0F172A',
+    fontFamily: 'Manrope_700Bold',
+  },
+  popoverDesc: {
+    color: '#64748B',
+    fontFamily: 'Manrope_500Medium',
   },
 });

@@ -492,7 +492,12 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
         {/* Perfectly Aligned Booking Body */}
         <View style={[styles.bodyWrap, { paddingHorizontal: gutter }]}>
           {/* Selected Movie Editorial Card */}
-          <View style={styles.movieDetailCard}>
+          <LinearGradient
+            colors={['#171A26', '#12141E']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.movieDetailCard}
+          >
             <View style={styles.movieDetailHeader}>
               <View style={{ flex: 1, gap: 3 }}>
                 <Text style={[styles.detailTitle, { fontSize: rf(17) }]}>{activeMovie.title}</Text>
@@ -517,7 +522,7 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
 
             <View style={styles.detailDivider} />
             <Text style={styles.detailSynopsis}>{editorial.synopsis}</Text>
-          </View>
+          </LinearGradient>
 
           {/* Compact Aligned Date Strip */}
           <View style={styles.sectionBlock}>
@@ -575,15 +580,19 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
             </View>
 
             {activeMovie.cinemas.map((cinema) => (
-              <View key={cinema.id} style={styles.cinemaCard}>
+              <LinearGradient
+                key={cinema.id}
+                colors={['#171A26', '#12141E']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.cinemaCard}
+              >
                 <View style={styles.cinemaHeader}>
-                  <View style={styles.cinemaLogoBox}>
-                    <Image
-                      source={getCompanyLogo(cinema.name)}
-                      style={styles.cinemaLogoImg}
-                      resizeMode="contain"
-                    />
-                  </View>
+                  <Image
+                    source={getCompanyLogo(cinema.name)}
+                    style={styles.cinemaLogoRaw}
+                    resizeMode="contain"
+                  />
                   <View style={{ flex: 1, gap: 3 }}>
                     <Text style={styles.cinemaName}>{cinema.name}</Text>
                     <Text style={styles.cinemaMetaLine}>
@@ -635,11 +644,11 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
                     );
                   })}
                 </View>
-              </View>
+              </LinearGradient>
             ))}
           </View>
 
-          {/* Clean External Box Office Partner Row with Official BookMyShow Logo */}
+          {/* Clean External Box Office Partner Row with Pure Official BookMyShow Logo */}
           {externalHandoffs.map((ext) => (
             <Pressable
               key={ext.id}
@@ -647,22 +656,20 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
               onPress={() => {
                 if (ext.deepLinkUrl) void Linking.openURL(ext.deepLinkUrl);
               }}
-              style={({ pressed }) => [styles.handoffRowCard, pressed && { opacity: 0.88 }]}
+              style={({ pressed }) => [styles.handoffRowCard, pressed && { opacity: 0.9 }]}
             >
-              <View style={styles.handoffLogoBox}>
-                <Image
-                  source={BRAND_LOGOS.bookmyshow}
-                  style={styles.cinemaLogoImg}
-                  resizeMode="contain"
-                />
-              </View>
+              <Image
+                source={BRAND_LOGOS.bookmyshow}
+                style={styles.handoffLogoRaw}
+                resizeMode="contain"
+              />
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={styles.handoffTitle}>{ext.providerName}</Text>
                 <Text style={styles.handoffSub} numberOfLines={1}>
                   Book directly on partner site
                 </Text>
               </View>
-              <Ionicons name="open-outline" size={17} color="#94A3B8" />
+              <Ionicons name="open-outline" size={17} color="#64748B" />
             </Pressable>
           ))}
         </View>
@@ -1023,10 +1030,9 @@ const styles = StyleSheet.create({
   sectionBlock: { gap: 10 },
 
   movieDetailCard: {
-    backgroundColor: '#14161F',
-    borderRadius: 18,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.09)',
     padding: 15,
     gap: 10,
   },
@@ -1085,35 +1091,21 @@ const styles = StyleSheet.create({
 
   // Cinema Cards & Perfectly Aligned 3-Column Showtimes
   cinemaCard: {
-    backgroundColor: '#14161F',
-    borderRadius: 18,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.09)',
     padding: 14,
     gap: 12,
   },
-  cinemaHeader: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  cinemaLogoBox: {
+  cinemaHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  cinemaLogoRaw: {
     width: 48,
-    height: 36,
-    borderRadius: 9,
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 5,
-    paddingVertical: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
+    height: 28,
   },
-  handoffLogoBox: {
-    width: 58,
-    height: 34,
-    borderRadius: 9,
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
+  handoffLogoRaw: {
+    width: 68,
+    height: 24,
   },
-  cinemaLogoImg: { width: '100%', height: '100%' },
   cinemaName: { color: '#FFFFFF', fontSize: 15, fontFamily: 'Manrope_800ExtraBold', letterSpacing: -0.15 },
   cinemaMetaLine: { color: '#8490A3', fontSize: 11.5, fontFamily: 'Manrope_500Medium' },
 
@@ -1152,15 +1144,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    backgroundColor: '#14161F',
-    borderRadius: 16,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.16)',
     paddingHorizontal: 15,
     paddingVertical: 13,
   },
-  handoffTitle: { color: '#FFFFFF', fontSize: 14, fontFamily: 'Manrope_700Bold' },
-  handoffSub: { color: '#8490A3', fontSize: 11.5, fontFamily: 'Manrope_500Medium' },
+  handoffTitle: { color: '#0F172A', fontSize: 14, fontFamily: 'Manrope_800ExtraBold' },
+  handoffSub: { color: '#64748B', fontSize: 11.5, fontFamily: 'Manrope_500Medium' },
 
   // Seat Modal
   seatModalRoot: { flex: 1, backgroundColor: '#0B0C10' },

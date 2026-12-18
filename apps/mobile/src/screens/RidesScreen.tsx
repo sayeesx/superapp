@@ -266,9 +266,7 @@ export function RidesScreen() {
                     }}
                     style={[styles.destChip, active && styles.destChipActive]}
                   >
-                    <View style={styles.destChipLogoWrap}>
-                      <Image source={d.logo} style={styles.destChipLogo} resizeMode="contain" />
-                    </View>
+                    <Image source={d.logo} style={styles.destChipLogoRaw} resizeMode="contain" />
                     <Text style={[styles.destChipText, active && styles.destChipTextActive]}>
                       {d.label}
                     </Text>
@@ -306,45 +304,54 @@ export function RidesScreen() {
                     triggerSelectionHaptic();
                     setSelectedId(q.id);
                   }}
-                  style={[styles.rideRow, selected && styles.rideRowSelected]}
+                  style={({ pressed }) => [
+                    styles.rideRowOuter,
+                    selected && styles.rideRowOuterSelected,
+                    pressed && { opacity: 0.94, transform: [{ scale: 0.985 }] },
+                  ]}
                 >
-                  <View style={[styles.vehicleThumb, selected && styles.vehicleThumbActive]}>
+                  <LinearGradient
+                    colors={selected ? ['#F3FCF7', '#FFFFFF'] : ['#FFFFFF', '#FAFBFD']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.rideRow}
+                  >
                     <Image
                       source={getVehicle3DAsset(q.vehicleOrProductClass, modeTab === 'travel_bus')}
                       style={styles.vehicle3dImg}
                       resizeMode="contain"
                     />
-                  </View>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <View style={styles.rideNameRow}>
-                      <Text style={styles.rideName} numberOfLines={1}>
-                        {q.title}
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <View style={styles.rideNameRow}>
+                        <Text style={styles.rideName} numberOfLines={1}>
+                          {q.title}
+                        </Text>
+                        <Ionicons name="person" size={11} color="#47505E" />
+                        <Text style={styles.seatCount}>
+                          {q.vehicleOrProductClass === 'BIKE' ? '1' : '4'}
+                        </Text>
+                      </View>
+                      <View style={styles.rideProviderRow}>
+                        <Image
+                          source={getCompanyLogo(modeTab === 'travel_bus' ? 'redBus' : q.providerName)}
+                          style={styles.rideProviderLogo}
+                          resizeMode="contain"
+                        />
+                        <Text style={styles.rideSub} numberOfLines={1}>
+                          {q.pickupEtaMinutes !== null ? `${q.pickupEtaMinutes} mins away • ` : ''}
+                          {q.providerName}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text style={[styles.ridePrice, { fontSize: rf(16) }]}>
+                        {formatInrFromMinor(q.amountMinor, q.currency)}
                       </Text>
-                      <Ionicons name="person" size={11} color="#47505E" />
-                      <Text style={styles.seatCount}>
-                        {q.vehicleOrProductClass === 'BIKE' ? '1' : '4'}
+                      <Text style={styles.fareHint}>
+                        {q.fareType === 'UPFRONT' ? 'Upfront' : 'Estimated'}
                       </Text>
                     </View>
-                    <View style={styles.rideProviderRow}>
-                      <Image
-                        source={getCompanyLogo(modeTab === 'travel_bus' ? 'redBus' : q.providerName)}
-                        style={styles.rideProviderLogo}
-                        resizeMode="contain"
-                      />
-                      <Text style={styles.rideSub} numberOfLines={1}>
-                        {q.pickupEtaMinutes !== null ? `${q.pickupEtaMinutes} mins away • ` : ''}
-                        {q.providerName}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={[styles.ridePrice, { fontSize: rf(16) }]}>
-                      {formatInrFromMinor(q.amountMinor, q.currency)}
-                    </Text>
-                    <Text style={styles.fareHint}>
-                      {q.fareType === 'UPFRONT' ? 'Upfront' : 'Estimated'}
-                    </Text>
-                  </View>
+                  </LinearGradient>
                 </Pressable>
               );
             })}
@@ -360,13 +367,11 @@ export function RidesScreen() {
                     }}
                     style={styles.handoffRow}
                   >
-                    <View style={styles.handoffLogoFrame}>
-                      <Image
-                        source={getCompanyLogo(h.providerName)}
-                        style={styles.handoffLogoImg}
-                        resizeMode="contain"
-                      />
-                    </View>
+                    <Image
+                      source={getCompanyLogo(h.providerName)}
+                      style={styles.handoffLogoRaw}
+                      resizeMode="contain"
+                    />
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text style={styles.handoffTitle}>{h.providerName}</Text>
                       <Text style={styles.handoffSub} numberOfLines={1}>
@@ -501,27 +506,18 @@ const styles = StyleSheet.create({
   destChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#F1F5F9',
+    gap: 7,
+    backgroundColor: '#F4F6F9',
+    borderWidth: 1,
+    borderColor: '#E6EAEF',
     borderRadius: radii.pill,
-    paddingLeft: 6,
-    paddingRight: 12,
-    paddingVertical: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
   },
-  destChipActive: { backgroundColor: '#111418' },
-  destChipLogoWrap: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 2,
-    overflow: 'hidden',
-  },
-  destChipLogo: { width: '100%', height: '100%' },
+  destChipActive: { backgroundColor: '#ECFDF5', borderColor: '#0D8D5C' },
+  destChipLogoRaw: { width: 22, height: 18 },
   destChipText: { fontSize: 11.5, fontFamily: 'Manrope_700Bold', color: '#334155' },
-  destChipTextActive: { color: '#FFFFFF' },
+  destChipTextActive: { color: '#065F46' },
   statusBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -544,27 +540,20 @@ const styles = StyleSheet.create({
   },
   listHeading: { fontSize: 16, fontFamily: 'Manrope_800ExtraBold', color: '#111418' },
   syncText: { fontSize: 12, fontFamily: 'Manrope_600SemiBold', color: '#008E3F' },
+  rideRowOuter: {
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: '#E9EDF3',
+    overflow: 'hidden',
+  },
+  rideRowOuterSelected: { borderColor: '#0D8D5C' },
   rideRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 12,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: '#ECEEF2',
-    backgroundColor: '#FFFFFF',
+    padding: 13,
   },
-  rideRowSelected: { borderColor: '#111418', backgroundColor: '#F8FAFC' },
-  vehicleThumb: {
-    width: 56,
-    height: 50,
-    borderRadius: 14,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  vehicleThumbActive: { backgroundColor: '#E6FAF0' },
-  vehicle3dImg: { width: 42, height: 42 },
+  vehicle3dImg: { width: 48, height: 42 },
   rideNameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   rideName: { fontSize: 14.5, fontFamily: 'Manrope_800ExtraBold', color: '#111418', flexShrink: 1 },
   seatCount: { fontSize: 11, fontFamily: 'Manrope_700Bold', color: '#47505E' },
@@ -595,25 +584,14 @@ const styles = StyleSheet.create({
   handoffRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#E5E8ED',
-    padding: 12,
-  },
-  handoffLogoFrame: {
-    width: 44,
-    height: 32,
-    borderRadius: 8,
+    gap: 12,
     backgroundColor: '#FFFFFF',
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#E5E8ED',
-    padding: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: '#E5E9F0',
+    padding: 13,
   },
-  handoffLogoImg: { width: '100%', height: '100%' },
+  handoffLogoRaw: { width: 42, height: 26 },
   handoffTitle: { fontSize: 13.5, fontFamily: 'Manrope_800ExtraBold', color: '#111418' },
   handoffSub: { fontSize: 11, fontFamily: 'Manrope_500Medium', color: '#646E7D' },
   ctaWrap: {
