@@ -380,10 +380,15 @@ function UnifiedSlidingFolderTab({
   const svgWidth = Number((safeSlotWidth + 2 * FILLET_SIZE).toFixed(3));
   const svgHeight = FOLDER_TAB_HEIGHT + BOTTOM_BRIDGE_HEIGHT;
   const pathD = useMemo(() => buildUnifiedFolderTabPath(safeSlotWidth), [safeSlotWidth]);
+  const slotWidthSV = useSharedValue(safeSlotWidth);
+
+  useEffect(() => {
+    slotWidthSV.value = safeSlotWidth;
+  }, [safeSlotWidth, slotWidthSV]);
 
   const slideStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: tabProgress.value * safeSlotWidth }],
-  }), [safeSlotWidth]);
+    transform: [{ translateX: tabProgress.value * slotWidthSV.value }],
+  }));
 
   return (
     <Reanimated.View

@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Image,
-  ImageBackground,
   Linking,
   Modal,
   Pressable,
@@ -29,6 +28,7 @@ import { BRAND_LOGOS, FEATURED_MOVIES, getCompanyLogo, type MovieCatalogItem } f
 import { mobileApiRequest } from '../lib/api';
 import { useSessionStore } from '../store/session.store';
 import { BookingSuccessModal, type TicketPassPayload } from '../components/BookingSuccessModal';
+import { CoverImage } from '../components/CoverImage';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../lib/haptics';
 import { useResponsive } from '../lib/responsive';
 
@@ -452,7 +452,7 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
                       selected && styles.posterFrameSelected,
                     ]}
                   >
-                    <ImageBackground
+                    <CoverImage
                       source={{ uri: m.poster }}
                       style={styles.posterImg}
                       imageStyle={{ borderRadius: 15 }}
@@ -469,7 +469,7 @@ export function MoviesScreen({ initialMovieId }: { initialMovieId?: string } = {
                           <Text style={styles.posterRatingVotes}>{m.votes}</Text>
                         </View>
                       </LinearGradient>
-                    </ImageBackground>
+                    </CoverImage>
                   </View>
 
                   <View style={styles.posterCaption}>

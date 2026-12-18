@@ -1,7 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
   Image,
-  ImageBackground,
   type ImageSourcePropType,
   Pressable,
   RefreshControl,
@@ -49,6 +48,7 @@ import {
 } from '../../src/components/SwiggyHeaderBar';
 import { HomeAdBannerCarousel } from '../../src/components/HomeAdBannerCarousel';
 import { SutraLottie } from '../../src/components/SutraLottie';
+import { CoverImage } from '../../src/components/CoverImage';
 import { triggerImpactHaptic } from '../../src/lib/haptics';
 import { useResponsive } from '../../src/lib/responsive';
 
@@ -428,7 +428,7 @@ export default function MobileHomeScreen() {
                       { width: moviePosterW, height: moviePosterH, backgroundColor: m.backdropAccent },
                     ]}
                   >
-                    <ImageBackground
+                    <CoverImage
                       source={{ uri: m.poster }}
                       style={styles.moviePoster}
                       imageStyle={{ borderRadius: 16 }}
@@ -445,7 +445,7 @@ export default function MobileHomeScreen() {
                           <Text style={styles.movieVotesText}>{m.votes}</Text>
                         </View>
                       </LinearGradient>
-                    </ImageBackground>
+                    </CoverImage>
                   </View>
                   <View style={styles.movieInfoBelow}>
                     <Text style={styles.movieTitleBelow} numberOfLines={1}>
@@ -581,7 +581,7 @@ export default function MobileHomeScreen() {
                       pressed && styles.pressed,
                     ]}
                   >
-                    <ImageBackground
+                    <CoverImage
                       source={{ uri: k.image }}
                       style={[styles.kitchenImg, { height: rs(116) }]}
                       imageStyle={{ borderTopLeftRadius: 18, borderTopRightRadius: 18 }}
@@ -607,7 +607,7 @@ export default function MobileHomeScreen() {
                         </Pressable>
                         <Text style={styles.kitchenOffer}>{k.offer}</Text>
                       </LinearGradient>
-                    </ImageBackground>
+                    </CoverImage>
                     <View style={styles.kitchenBody}>
                       <Text style={styles.kitchenName} numberOfLines={1}>
                         {k.name}

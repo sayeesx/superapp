@@ -153,22 +153,29 @@ function AnimatedTabBar({ state, emitter, navigateToTab }: CustomTabBarProps) {
   const pillInsetX = 5;
   const pillWidth = Math.max(40, slotWidth - pillInsetX * 2);
 
+  const slotWidthSV = useSharedValue(slotWidth);
+  useEffect(() => {
+    slotWidthSV.value = slotWidth;
+  }, [slotWidth, slotWidthSV]);
+
   const pillAnimStyle = useAnimatedStyle(() => {
     const clamped = Math.max(0, Math.min(TAB_INDICES.length - 1, activeProgress.value));
     return {
-      transform: [{ translateX: activeProgress.value * slotWidth + pillInsetX }],
+      transform: [{ translateX: activeProgress.value * slotWidthSV.value + pillInsetX }],
       backgroundColor: interpolateColor(clamped, TAB_INDICES, TAB_PILL_COLORS),
     };
-  }, [slotWidth]);
+  });
 
   const topDotAnimStyle = useAnimatedStyle(() => {
     const clamped = Math.max(0, Math.min(TAB_INDICES.length - 1, activeProgress.value));
     const dotWidth = 22;
     return {
-      transform: [{ translateX: activeProgress.value * slotWidth + (slotWidth - dotWidth) / 2 }],
+      transform: [
+        { translateX: activeProgress.value * slotWidthSV.value + (slotWidthSV.value - dotWidth) / 2 },
+      ],
       backgroundColor: interpolateColor(clamped, TAB_INDICES, TAB_ACCENT_COLORS),
     };
-  }, [slotWidth]);
+  });
 
   function handleLayout(e: LayoutChangeEvent) {
     const w = e.nativeEvent.layout.width;

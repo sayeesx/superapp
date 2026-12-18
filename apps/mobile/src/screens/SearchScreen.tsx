@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   Image,
-  ImageBackground,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -26,6 +25,7 @@ import { mobileApiRequest } from '../lib/api';
 import { FEATURED_KITCHENS, FOOD_CRAVINGS, type RestaurantCardItem } from '../lib/media';
 import { useSessionStore } from '../store/session.store';
 import { SutraLottie } from '../components/SutraLottie';
+import { CoverImage } from '../components/CoverImage';
 import { BookingSuccessModal, type TicketPassPayload } from '../components/BookingSuccessModal';
 import { useResponsive } from '../lib/responsive';
 
@@ -276,7 +276,7 @@ export function SearchScreen() {
 
           {filteredKitchens.map((k) => (
             <View key={k.id} style={styles.restaurantCard}>
-              <ImageBackground
+              <CoverImage
                 source={{ uri: k.image }}
                 style={styles.restaurantHero}
                 imageStyle={{ borderTopLeftRadius: 20, borderTopRightRadius: 20 }}
@@ -287,7 +287,7 @@ export function SearchScreen() {
                 >
                   <Text style={styles.offerText}>{k.offer}</Text>
                 </LinearGradient>
-              </ImageBackground>
+              </CoverImage>
               <View style={styles.restaurantBody}>
                 <View style={styles.rowBetween}>
                   <Text style={styles.restaurantName}>{k.name}</Text>

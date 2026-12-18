@@ -22,12 +22,36 @@ import Reanimated, {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  ExpoSpeechRecognitionModule,
-  useSpeechRecognitionEvent,
+import { requireOptionalNativeModule } from 'expo';
+import type {
+  ExpoSpeechRecognitionErrorEvent,
+  ExpoSpeechRecognitionOptions,
+  ExpoSpeechRecognitionResultEvent,
 } from 'expo-speech-recognition';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../lib/haptics';
 import { useResponsive } from '../lib/responsive';
+
+interface NativeEventSubscription {
+  remove: () => void;
+}
+
+interface OptionalSpeechNativeModule {
+  isRecognitionAvailable: () => boolean;
+  requestPermissionsAsync: () => Promise<{ granted: boolean }>;
+  start: (options: ExpoSpeechRecognitionOptions) => void;
+  stop: () => void;
+  abort: () => void;
+  addListener: (eventName: string, listener: (event: unknown) => void) => NativeEventSubscription;
+}
+
+// Safely resolve native ExpoSpeechRecognition without crashing in Expo Go / unsupported hosts
+function getOptionalSpeechModule(): OptionalSpeechNativeModule | null {
+  try {
+    return requireOptionalNativeModule<OptionalSpeechNativeModule>('ExpoSpeechRecognition');
+  } catch {
+    return null;
+  }
+}
 
 const RING_COLORS = [
   'rgba(99, 102, 241, 0.34)',
@@ -37,6 +61,12 @@ const RING_COLORS = [
 ] as const;
 
 const BAR_WEIGHTS = [0.55, 0.9, 1.0, 0.85, 0.5] as const;
+
+const QUICK_FALLBACK_PHRASES = [
+  'Cheapest flight COK to BLR',
+  'Avengers & Mayan IMAX tonight',
+  'Airport cab from MG Road',
+];
 
 function VoiceRippleRing({
   index,
@@ -79,7 +109,6 @@ function VoiceRippleRing({
   }, [listening, reduceMotion, index, pulse]);
 
   const ringStyle = useAnimatedStyle(() => {
-    // Real-time amplitude boost driven directly by native mic RMS dB
     const energy = voiceLevel.value;
     const minExpansion = 1.05 + pulse.value * 0.48;
     const voiceExpansion = energy * (0.45 + pulse.value * 1.15);
@@ -155,8 +184,9 @@ function VoiceEqualizerBar({
 }
 
 /**
- * Real Native Speech-to-Text Listening Sheet powered by expo-speech-recognition
- * with live voice-amplitude-reactive concentric ripple waves.
+ * Real Native Speech-to-Text Listening Sheet powered by ExpoSpeechRecognition (when compiled in
+ * native APK / dev client) with live voice-amplitude-reactive concentric ripple waves.
+ * Degrades cleanly without crashing when opened inside Expo Go.
  */
 export function VoiceRippleSheet({
   visible,
@@ -171,6 +201,9 @@ export function VoiceRippleSheet({
 }) {
   const insets = useSafeAreaInsets();
   const { gutter, rs, rf } = useResponsive();
+  const speechModRef = useRef<OptionalSpeechNativeModule | null>(getOptionalSpeechModule());
+  const hasNativeSpeech = speechModRef.current !== null;
+
   const [reduceMotion, setReduceMotion] = useState(false);
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -200,21 +233,110 @@ export function VoiceRippleSheet({
     };
   }, []);
 
-  const stopSession = useCallback((abort = false) => {
-    try {
-      if (abort) {
-        ExpoSpeechRecognitionModule.abort();
-      } else {
-        ExpoSpeechRecognitionModule.stop();
+  const stopSession = useCallback(
+    (abort = false) => {
+      const mod = speechModRef.current;
+      if (mod) {
+        try {
+          if (abort) {
+            mod.abort();
+          } else {
+            mod.stop();
+          }
+        } catch {
+          /* ignore */
+        }
       }
-    } catch {
-      /* ignore */
-    }
-    setListening(false);
-    setSpeaking(false);
-    voiceLevel.value = withTiming(0, { duration: 160 });
-    orbPulse.value = withTiming(1, { duration: 180 });
-  }, [voiceLevel, orbPulse]);
+      setListening(false);
+      setSpeaking(false);
+      voiceLevel.value = withTiming(0, { duration: 160 });
+      orbPulse.value = withTiming(1, { duration: 180 });
+    },
+    [voiceLevel, orbPulse],
+  );
+
+  // Register native ExpoSpeechRecognition event listeners ONLY when native module exists & sheet is visible
+  useEffect(() => {
+    const mod = speechModRef.current;
+    if (!visible || !mod) return;
+
+    const subs: NativeEventSubscription[] = [
+      mod.addListener('start', () => {
+        setListening(true);
+        setErrorMsg(null);
+      }),
+      mod.addListener('volumechange', (rawEvent) => {
+        const event = rawEvent as { value?: number } | null;
+        const raw = typeof event?.value === 'number' ? event.value : -2;
+        const normalized = Math.max(0, Math.min(1, (raw - 0.2) / 7.5));
+        setSpeaking(normalized > 0.14);
+        voiceLevel.value = withTiming(normalized, {
+          duration: 70,
+          easing: Easing.out(Easing.quad),
+        });
+        orbPulse.value = withTiming(1 + normalized * 0.16, {
+          duration: 80,
+          easing: Easing.out(Easing.quad),
+        });
+      }),
+      mod.addListener('result', (rawEvent) => {
+        if (cancelledRef.current) return;
+        const event = rawEvent as ExpoSpeechRecognitionResultEvent | null;
+        const nextText = (event?.results?.[0]?.transcript || '').trim();
+        if (nextText) {
+          latestTranscriptRef.current = nextText;
+          setTranscript(nextText);
+        }
+        if (event?.isFinal && nextText && !deliveredRef.current) {
+          deliveredRef.current = true;
+          setListening(false);
+          setSpeaking(false);
+          voiceLevel.value = withTiming(0, { duration: 150 });
+          onSubmitTranscript(nextText);
+        }
+      }),
+      mod.addListener('end', () => {
+        setListening(false);
+        setSpeaking(false);
+        voiceLevel.value = withTiming(0, { duration: 180 });
+        orbPulse.value = withTiming(1, { duration: 180 });
+
+        const finalText = latestTranscriptRef.current.trim();
+        if (!cancelledRef.current && !deliveredRef.current && finalText.length > 0) {
+          deliveredRef.current = true;
+          onSubmitTranscript(finalText);
+        }
+      }),
+      mod.addListener('error', (rawEvent) => {
+        if (cancelledRef.current) return;
+        const event = rawEvent as ExpoSpeechRecognitionErrorEvent | null;
+        setListening(false);
+        setSpeaking(false);
+        voiceLevel.value = withTiming(0, { duration: 150 });
+
+        if (event?.error === 'aborted') return;
+        if (event?.error === 'no-speech' || event?.error === 'speech-timeout') {
+          setErrorMsg('No speech detected. Tap the microphone to try again.');
+        } else if (event?.error === 'not-allowed') {
+          setErrorMsg('Microphone permission denied. Enable mic access in device settings.');
+        } else if (event?.error === 'network') {
+          setErrorMsg('Network issue while transcribing speech. Please try again.');
+        } else {
+          setErrorMsg(event?.message || 'Speech recognition paused. Tap the microphone to retry.');
+        }
+      }),
+    ];
+
+    return () => {
+      for (const s of subs) {
+        try {
+          s.remove();
+        } catch {
+          /* ignore */
+        }
+      }
+    };
+  }, [visible, onSubmitTranscript, voiceLevel, orbPulse]);
 
   const startListening = useCallback(async () => {
     setErrorMsg(null);
@@ -223,21 +345,29 @@ export function VoiceRippleSheet({
     cancelledRef.current = false;
     deliveredRef.current = false;
 
+    const mod = speechModRef.current;
+    if (!mod) {
+      setErrorMsg(
+        'Live microphone Speech-to-Text requires the Sutra Android APK (sutra-testing.apk) or a dev build — Expo Go does not bundle custom speech modules.',
+      );
+      return;
+    }
+
     try {
-      const available = ExpoSpeechRecognitionModule.isRecognitionAvailable();
+      const available = mod.isRecognitionAvailable();
       if (!available) {
         setErrorMsg('Speech recognition service is not available on this device.');
         return;
       }
 
-      const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      const perm = await mod.requestPermissionsAsync();
       if (!perm.granted) {
         setErrorMsg('Microphone permission is required for live voice input.');
         return;
       }
 
       triggerImpactHaptic('light');
-      ExpoSpeechRecognitionModule.start({
+      mod.start({
         lang: 'en-IN',
         interimResults: true,
         addsPunctuation: true,
@@ -283,76 +413,6 @@ export function VoiceRippleSheet({
     };
   }, [visible, startListening, stopSession]);
 
-  useSpeechRecognitionEvent('start', () => {
-    if (!visible) return;
-    setListening(true);
-    setErrorMsg(null);
-  });
-
-  useSpeechRecognitionEvent('volumechange', (event) => {
-    if (!visible) return;
-    // Native Android/iOS RMS dB ranges roughly from -2 (silent) to 10 (loud speech)
-    const raw = typeof event.value === 'number' ? event.value : -2;
-    const normalized = Math.max(0, Math.min(1, (raw - 0.2) / 7.5));
-    setSpeaking(normalized > 0.14);
-    voiceLevel.value = withTiming(normalized, {
-      duration: 70,
-      easing: Easing.out(Easing.quad),
-    });
-    orbPulse.value = withTiming(1 + normalized * 0.16, {
-      duration: 80,
-      easing: Easing.out(Easing.quad),
-    });
-  });
-
-  useSpeechRecognitionEvent('result', (event) => {
-    if (!visible || cancelledRef.current) return;
-    const nextText = (event.results[0]?.transcript || '').trim();
-    if (nextText) {
-      latestTranscriptRef.current = nextText;
-      setTranscript(nextText);
-    }
-    if (event.isFinal && nextText && !deliveredRef.current) {
-      deliveredRef.current = true;
-      setListening(false);
-      setSpeaking(false);
-      voiceLevel.value = withTiming(0, { duration: 150 });
-      onSubmitTranscript(nextText);
-    }
-  });
-
-  useSpeechRecognitionEvent('end', () => {
-    if (!visible) return;
-    setListening(false);
-    setSpeaking(false);
-    voiceLevel.value = withTiming(0, { duration: 180 });
-    orbPulse.value = withTiming(1, { duration: 180 });
-
-    const finalText = latestTranscriptRef.current.trim();
-    if (!cancelledRef.current && !deliveredRef.current && finalText.length > 0) {
-      deliveredRef.current = true;
-      onSubmitTranscript(finalText);
-    }
-  });
-
-  useSpeechRecognitionEvent('error', (event) => {
-    if (!visible || cancelledRef.current) return;
-    setListening(false);
-    setSpeaking(false);
-    voiceLevel.value = withTiming(0, { duration: 150 });
-
-    if (event.error === 'aborted') return;
-    if (event.error === 'no-speech' || event.error === 'speech-timeout') {
-      setErrorMsg('No speech detected. Tap the microphone to try again.');
-    } else if (event.error === 'not-allowed') {
-      setErrorMsg('Microphone permission denied. Enable mic access in device settings.');
-    } else if (event.error === 'network') {
-      setErrorMsg('Network issue while transcribing speech. Please try again.');
-    } else {
-      setErrorMsg(event.message || 'Speech recognition paused. Tap the microphone to retry.');
-    }
-  });
-
   const orbStyle = useAnimatedStyle(() => ({
     transform: [{ scale: orbPulse.value }],
   }));
@@ -377,6 +437,7 @@ export function VoiceRippleSheet({
 
   function handleToggleMic() {
     triggerSelectionHaptic();
+    if (!hasNativeSpeech) return;
     if (listening) {
       stopSession(false);
     } else {
@@ -414,9 +475,11 @@ export function VoiceRippleSheet({
                 ? speaking
                   ? 'Listening to you...'
                   : 'Listening — speak now'
-                : errorMsg
-                  ? 'Voice input paused'
-                  : 'Tap microphone to speak'}
+                : !hasNativeSpeech
+                  ? 'Install Sutra APK for live voice'
+                  : errorMsg
+                    ? 'Voice input paused'
+                    : 'Tap microphone to speak'}
             </Text>
             <Text style={[styles.statusSub, { fontSize: rf(11.5) }]}>
               Live Speech-to-Text • {city}
@@ -430,18 +493,18 @@ export function VoiceRippleSheet({
                 {transcript}
               </Text>
             ) : errorMsg ? (
-              <Text style={[styles.errorText, { fontSize: rf(13), lineHeight: rf(19) }]}>
+              <Text style={[styles.errorText, { fontSize: rf(12.5), lineHeight: rf(18.5) }]}>
                 {errorMsg}
               </Text>
             ) : (
-              <Text style={[styles.placeholderText, { fontSize: rf(15), lineHeight: rf(22) }]}>
+              <Text style={[styles.placeholderText, { fontSize: rf(14.5), lineHeight: rf(21) }]}>
                 Try saying &ldquo;Cheapest flight from Kochi to Bengaluru&rdquo; or &ldquo;Book Avengers IMAX tonight&rdquo;
               </Text>
             )}
           </View>
 
           {/* Real Voice-Amplitude-Reactive Ripple Stage */}
-          <View style={[styles.rippleStage, { height: rs(188) }]}>
+          <View style={[styles.rippleStage, { height: rs(176) }]}>
             {[0, 1, 2, 3].map((idx) => (
               <VoiceRippleRing
                 key={idx}
@@ -481,12 +544,34 @@ export function VoiceRippleSheet({
                       ))}
                     </View>
                   ) : (
-                    <Ionicons name="mic" size={rs(30)} color="#FFFFFF" />
+                    <Ionicons
+                      name={hasNativeSpeech ? 'mic' : 'mic-off-outline'}
+                      size={rs(28)}
+                      color="#FFFFFF"
+                    />
                   )}
                 </LinearGradient>
               </Reanimated.View>
             </Pressable>
           </View>
+
+          {/* Quick tap prompts when running in Expo Go without native STT */}
+          {!hasNativeSpeech && (
+            <View style={styles.fallbackWrap}>
+              {QUICK_FALLBACK_PHRASES.map((phrase) => (
+                <Pressable
+                  key={phrase}
+                  onPress={() => {
+                    triggerSelectionHaptic();
+                    onSubmitTranscript(phrase);
+                  }}
+                  style={({ pressed }) => [styles.fallbackPill, pressed && { opacity: 0.78 }]}
+                >
+                  <Text style={[styles.fallbackPillText, { fontSize: rf(11.5) }]}>{phrase}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
 
           {/* Clean Bottom Controls */}
           <View style={styles.controlsRow}>
@@ -500,7 +585,11 @@ export function VoiceRippleSheet({
             </Pressable>
 
             <Text style={[styles.hintLabel, { fontSize: rf(11.5) }]}>
-              {listening ? 'Tap orb to stop' : 'Tap orb to speak again'}
+              {!hasNativeSpeech
+                ? 'Tap a prompt above or close'
+                : listening
+                  ? 'Tap orb to stop'
+                  : 'Tap orb to speak again'}
             </Text>
 
             <Pressable
@@ -559,7 +648,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Manrope_600SemiBold',
   },
   transcriptBox: {
-    minHeight: 72,
+    minHeight: 68,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 10,
@@ -576,7 +665,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   errorText: {
-    color: '#B91C1C',
+    color: '#475569',
     fontFamily: 'Manrope_600SemiBold',
     textAlign: 'center',
   },
@@ -604,6 +693,24 @@ const styles = StyleSheet.create({
     width: 4.5,
     borderRadius: 3,
     backgroundColor: '#FFFFFF',
+  },
+  fallbackWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  fallbackPill: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#DCE2EC',
+    borderRadius: 99,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+  },
+  fallbackPillText: {
+    color: '#1E293B',
+    fontFamily: 'Manrope_700Bold',
   },
   controlsRow: {
     flexDirection: 'row',

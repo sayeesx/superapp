@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   Image,
-  ImageBackground,
   Linking,
   Pressable,
   ScrollView,
@@ -22,6 +21,7 @@ import { mobileApiRequest } from '../lib/api';
 import { BRAND_LOGOS, CATEGORY_3D_ICONS, getCompanyLogo, MAP_PREVIEW_IMAGE } from '../lib/media';
 import { useSessionStore } from '../store/session.store';
 import { BookingSuccessModal, type TicketPassPayload } from '../components/BookingSuccessModal';
+import { CoverImage } from '../components/CoverImage';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../lib/haptics';
 import { useResponsive } from '../lib/responsive';
 
@@ -153,7 +153,7 @@ export function RidesScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <StatusBar style="dark" />
       <View style={styles.container}>
-        <ImageBackground source={{ uri: MAP_PREVIEW_IMAGE }} style={[styles.mapArea, { height: mapHeight }]}>
+        <CoverImage source={{ uri: MAP_PREVIEW_IMAGE }} style={[styles.mapArea, { height: mapHeight }]}>
           <LinearGradient
             colors={['rgba(15,23,42,0.44)', 'rgba(15,23,42,0.16)', 'rgba(15,23,42,0.56)']}
             style={styles.mapTint}
@@ -226,7 +226,7 @@ export function RidesScreen() {
               </View>
             </View>
           </LinearGradient>
-        </ImageBackground>
+        </CoverImage>
 
         <View style={styles.sheet}>
           <View style={styles.handle} />

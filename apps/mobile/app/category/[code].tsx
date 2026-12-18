@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   Image,
-  ImageBackground,
   Linking,
   Pressable,
   ScrollView,
@@ -28,6 +27,7 @@ import { BRAND_LOGOS, CATEGORY_3D_ICONS, FEATURED_KITCHENS, FOOD_CRAVINGS, getCo
 import { useSessionStore } from '../../src/store/session.store';
 import { PrimaryButton } from '../../src/components/MobilePrimitives';
 import { SutraLottie } from '../../src/components/SutraLottie';
+import { CoverImage } from '../../src/components/CoverImage';
 import { BookingSuccessModal, type TicketPassPayload } from '../../src/components/BookingSuccessModal';
 import { MoviesScreen } from '../../src/screens/MoviesScreen';
 import { FlightsScreen } from '../../src/screens/FlightsScreen';
@@ -684,7 +684,7 @@ function StandardCategoryScreen({ categoryCode }: { categoryCode: string }) {
 
                   return (
                     <View key={q.id} style={styles.hotelCard}>
-                      <ImageBackground
+                      <CoverImage
                         source={{ uri: imgUri }}
                         style={styles.hotelHero}
                         imageStyle={{ borderTopLeftRadius: 22, borderTopRightRadius: 22 }}
@@ -724,7 +724,7 @@ function StandardCategoryScreen({ categoryCode }: { categoryCode: string }) {
                             <Text style={styles.hotelRoomBadge}>{q.vehicleOrProductClass}</Text>
                           </View>
                         </LinearGradient>
-                      </ImageBackground>
+                      </CoverImage>
 
                       <View style={styles.hotelBody}>
                         <Text style={styles.cardTitle}>{q.title}</Text>
@@ -983,7 +983,7 @@ function StandardCategoryScreen({ categoryCode }: { categoryCode: string }) {
               </View>
               {FEATURED_KITCHENS.map((k) => (
                 <View key={k.id} style={styles.hotelCard}>
-                  <ImageBackground
+                  <CoverImage
                     source={{ uri: k.image }}
                     style={styles.hotelHero}
                     imageStyle={{ borderTopLeftRadius: 22, borderTopRightRadius: 22 }}
@@ -1000,7 +1000,7 @@ function StandardCategoryScreen({ categoryCode }: { categoryCode: string }) {
                       </View>
                       <Text style={styles.hotelRoomBadge}>{k.offer}</Text>
                     </LinearGradient>
-                  </ImageBackground>
+                  </CoverImage>
                   <View style={styles.hotelBody}>
                     <Text style={styles.cardTitle}>{k.name}</Text>
                     <Text style={styles.cardSub}>{k.eta} • {k.distance} • {k.priceForTwo}</Text>
