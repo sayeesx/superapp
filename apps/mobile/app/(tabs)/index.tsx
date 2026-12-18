@@ -355,11 +355,20 @@ export default function MobileHomeScreen() {
             </View>
           )}
 
-          {/* 3. Swiggy-Style Smooth Glossy Ad Banner Carousel (Zero Buttons, 3 Ads per Section) */}
+          {/* 3. Editorial Poster Ad Banner Carousel (Zero Buttons, Zero Drop Shadows) */}
           <HomeAdBannerCarousel
             sectionKey={activeHeaderTab}
             banners={sectionAds}
-            onPressBanner={(banner) => openCategory(banner.targetCode)}
+            onPressBanner={(banner) => {
+              if (banner.targetRoute) {
+                router.push(banner.targetRoute);
+              } else {
+                router.push({
+                  pathname: '/category/[code]',
+                  params: { code: banner.targetCode },
+                });
+              }
+            }}
           />
 
           {/* 4. Swiggy "What's on your mind?" */}

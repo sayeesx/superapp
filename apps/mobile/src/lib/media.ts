@@ -57,6 +57,25 @@ export const BRAND_LOGOS = {
   taj: require('../../assets/logos/logo-taj.png') as ImageSourcePropType,
 } as const;
 
+/**
+ * Intrinsic width/height aspect ratios measured from each transparent partner PNG
+ * so wordmarks render directly on poster surfaces with matched optical height.
+ */
+const PARTNER_LOGO_ASPECT_RATIOS = new Map<ImageSourcePropType, number>([
+  [BRAND_LOGOS.pvr, 192 / 32],
+  [BRAND_LOGOS.cinepolis, 192 / 52],
+  [BRAND_LOGOS.bookmyshow, 192 / 55],
+  [BRAND_LOGOS.uber, 192 / 67],
+  [BRAND_LOGOS.ola, 192 / 76],
+  [BRAND_LOGOS.kochimetro, 192 / 88],
+  [BRAND_LOGOS.indigo, 192 / 53],
+  [BRAND_LOGOS.redbus, 192 / 127],
+]);
+
+export function getPartnerLogoAspectRatio(source: ImageSourcePropType): number {
+  return PARTNER_LOGO_ASPECT_RATIOS.get(source) ?? 3.0;
+}
+
 export const AIRPORT_LOGOS: Record<string, ImageSourcePropType> = {
   COK: BRAND_LOGOS.cial,
   BLR: BRAND_LOGOS.blr,
@@ -118,92 +137,218 @@ export const INSTAMART_ASSETS = {
   prodPumpkin: require('../../assets/instamart/prod-pumpkin.png') as ImageSourcePropType,
 } as const;
 
+export const FOOD_PLATE_ASSETS = {
+  noodles: require('../../assets/images/plate-noodles.png') as ImageSourcePropType,
+  shawarma: require('../../assets/images/plate-shawarma.png') as ImageSourcePropType,
+  icecream: require('../../assets/images/plate-icecream.png') as ImageSourcePropType,
+  biryani: require('../../assets/images/plate-biryani.png') as ImageSourcePropType,
+  dosa: require('../../assets/images/plate-dosa.png') as ImageSourcePropType,
+} as const;
+
+export type EditorialPosterTemplate =
+  | 'grocery_pink'
+  | 'sutra_one'
+  | 'insanely_good'
+  | 'minis_mint'
+  | 'food_cream'
+  | 'dark_deals'
+  | 'rides_lavender';
+
 export interface SectionAdBanner {
   id: string;
   label: string;
   targetCode: string;
-  image: ImageSourcePropType;
+  targetRoute?: '/(tabs)/profile' | '/(tabs)/offers';
+  template: EditorialPosterTemplate;
+  brandSub?: string;
+  headlinePrimary?: string;
+  headlineSecondary?: string;
+  subtitlePrefix?: string;
+  subtitleHighlight?: string;
+  subtitleSuffix?: string;
+  tone?: 'espresso' | 'velvet' | 'lavender' | 'sky';
+  cutouts?: ImageSourcePropType[];
+  partnerLogos?: ImageSourcePropType[];
 }
 
-export const SECTION_AD_BANNERS: Record<'shopping' | 'food' | 'entertainment' | 'mobility', SectionAdBanner[]> = {
+/**
+ * Clean editorial graphic posters modeled on flat typography + real isolated cutouts
+ * (zero drop shadows, zero AI-generated stock banners, zero overlaid CTA buttons).
+ */
+export const SECTION_AD_BANNERS: Record<
+  'shopping' | 'food' | 'entertainment' | 'mobility',
+  SectionAdBanner[]
+> = {
   shopping: [
     {
-      id: 'ad-instamart-1',
-      label: 'Fresh Morning Picks — 8 Min Delivery',
+      id: 'poster-instamart-grocery',
+      label: 'Sutra Instamart — Grocery delivery in 8 minutes',
       targetCode: 'shopping',
-      image: require('../../assets/ads/ad-instamart-1.jpg') as ImageSourcePropType,
+      template: 'grocery_pink',
+      brandSub: 'instamart',
+      headlinePrimary: 'GROCERY',
+      subtitlePrefix: 'delivery in ',
+      subtitleHighlight: '8 minutes.',
+      cutouts: [
+        INSTAMART_ASSETS.heroBag,
+        INSTAMART_ASSETS.catVeg,
+        INSTAMART_ASSETS.prodAvocado,
+        INSTAMART_ASSETS.catFruits,
+        INSTAMART_ASSETS.prodMango,
+      ],
     },
     {
-      id: 'ad-instamart-2',
-      label: 'Snack & Sip Edit — Up to 40% Off',
+      id: 'poster-shopping-one',
+      label: 'Sutra One — One membership. Unlimited convenience.',
       targetCode: 'shopping',
-      image: require('../../assets/ads/ad-instamart-2.jpg') as ImageSourcePropType,
+      targetRoute: '/(tabs)/profile',
+      template: 'sutra_one',
+      headlinePrimary: 'One membership.',
+      headlineSecondary: 'Unlimited convenience.',
     },
     {
-      id: 'ad-instamart-3',
-      label: 'Festive Pantry Edit — 17 to 25 Dec',
+      id: 'poster-insanely-good',
+      label: 'Insanely Good by Sutra — For Insanely Good groceries',
       targetCode: 'shopping',
-      image: require('../../assets/ads/ad-instamart-3.jpg') as ImageSourcePropType,
+      template: 'insanely_good',
+      headlinePrimary: 'insanely',
+      headlineSecondary: 'good',
+      subtitlePrefix: 'for Insanely Good groceries!',
+      cutouts: [
+        INSTAMART_ASSETS.heroBag,
+        INSTAMART_ASSETS.prodMilk,
+        INSTAMART_ASSETS.catFruits,
+      ],
+    },
+    {
+      id: 'poster-minis-fresh',
+      label: 'Minis on Sutra — Explore homegrown and farm-fresh picks',
+      targetCode: 'shopping',
+      template: 'minis_mint',
+      headlinePrimary: 'minis',
+      brandSub: 'ON SUTRA',
+      subtitlePrefix: 'Explore homegrown & farm-fresh picks',
+      cutouts: [
+        INSTAMART_ASSETS.prodHoney,
+        INSTAMART_ASSETS.prodAvocado,
+        INSTAMART_ASSETS.prodChips,
+      ],
     },
   ],
   food: [
     {
-      id: 'ad-food-1',
-      label: 'Gourmet Kitchens Festive Feast',
+      id: 'poster-food-delivery',
+      label: 'Sutra Food Delivery — From 3,000+ local kitchens',
       targetCode: 'food',
-      image: require('../../assets/ads/ad-food-1.jpg') as ImageSourcePropType,
+      template: 'food_cream',
+      headlinePrimary: 'FOOD',
+      headlineSecondary: 'DELIVERY',
+      subtitlePrefix: 'from ',
+      subtitleHighlight: '3,000+',
+      subtitleSuffix: ' local kitchens.',
+      cutouts: [
+        FOOD_PLATE_ASSETS.shawarma,
+        FOOD_PLATE_ASSETS.noodles,
+        FOOD_PLATE_ASSETS.biryani,
+        FOOD_PLATE_ASSETS.dosa,
+        FOOD_PLATE_ASSETS.icecream,
+      ],
     },
     {
-      id: 'ad-food-2',
-      label: 'South Indian Classics — Free Delivery',
+      id: 'poster-food-dineout',
+      label: 'Sutra Dineout Deals — With flat discounts',
       targetCode: 'food',
-      image: require('../../assets/ads/ad-food-2.jpg') as ImageSourcePropType,
+      targetRoute: '/(tabs)/offers',
+      template: 'dark_deals',
+      tone: 'espresso',
+      brandSub: 'dineout',
+      headlinePrimary: 'DINEOUT DEALS',
+      subtitlePrefix: 'with flat discounts',
+      cutouts: [
+        FOOD_PLATE_ASSETS.dosa,
+        FOOD_PLATE_ASSETS.biryani,
+        FOOD_PLATE_ASSETS.icecream,
+      ],
     },
     {
-      id: 'ad-food-3',
-      label: 'Late Night Cravings — Flat ₹150 Off',
+      id: 'poster-food-one',
+      label: 'Sutra One — One membership. Unlimited convenience.',
       targetCode: 'food',
-      image: require('../../assets/ads/ad-food-3.jpg') as ImageSourcePropType,
+      targetRoute: '/(tabs)/profile',
+      template: 'sutra_one',
+      headlinePrimary: 'One membership.',
+      headlineSecondary: 'Unlimited convenience.',
     },
   ],
   entertainment: [
     {
-      id: 'ad-movies-1',
-      label: 'December Blockbusters — IMAX 3D & Dolby Atmos',
+      id: 'poster-movies-deals',
+      label: 'Sutra Scenes — Cinema Deals with IMAX 3D and flat ₹150 off',
       targetCode: 'entertainment',
-      image: require('../../assets/ads/ad-movies-1.jpg') as ImageSourcePropType,
+      template: 'dark_deals',
+      tone: 'velvet',
+      brandSub: 'scenes',
+      headlinePrimary: 'CINEMA DEALS',
+      subtitlePrefix: 'IMAX 3D & flat ₹150 off',
+      cutouts: [CATEGORY_3D_ICONS['entertainment']!],
+      partnerLogos: [BRAND_LOGOS.pvr, BRAND_LOGOS.cinepolis],
     },
     {
-      id: 'ad-movies-2',
-      label: 'Malayalam Hits — Christmas 2026',
+      id: 'poster-movies-one',
+      label: 'Sutra One — One membership. Unlimited convenience.',
       targetCode: 'entertainment',
-      image: require('../../assets/ads/ad-movies-2.jpg') as ImageSourcePropType,
+      targetRoute: '/(tabs)/profile',
+      template: 'sutra_one',
+      headlinePrimary: 'One membership.',
+      headlineSecondary: 'Unlimited convenience.',
     },
     {
-      id: 'ad-movies-3',
-      label: 'Recliner & Snacks — Save ₹150 on IMAX Combos',
+      id: 'poster-movies-minis',
+      label: 'Scenes on Sutra — Blockbusters, concerts and weekend shows',
       targetCode: 'entertainment',
-      image: require('../../assets/ads/ad-movies-3.jpg') as ImageSourcePropType,
+      template: 'minis_mint',
+      headlinePrimary: 'scenes',
+      brandSub: 'ON SUTRA',
+      subtitlePrefix: 'IMAX blockbusters & live shows',
+      cutouts: [CATEGORY_3D_ICONS['entertainment']!],
+      partnerLogos: [BRAND_LOGOS.bookmyshow, BRAND_LOGOS.cinepolis],
     },
   ],
   mobility: [
     {
-      id: 'ad-rides-1',
-      label: 'Airport Express — Zero Surge 3 Min Pickup',
+      id: 'poster-rides-pickup',
+      label: 'Pick Up & Drop — Zero surge rides and metro in 3 minutes',
       targetCode: 'mobility',
-      image: require('../../assets/ads/ad-rides-1.jpg') as ImageSourcePropType,
+      template: 'rides_lavender',
+      tone: 'lavender',
+      brandSub: 'rides',
+      headlinePrimary: 'PICK UP',
+      headlineSecondary: '& DROP',
+      subtitlePrefix: 'Zero surge • 3 min pickup',
+      cutouts: [CATEGORY_3D_ICONS['mobility']!, CATEGORY_3D_ICONS['public_transit']!],
+      partnerLogos: [BRAND_LOGOS.uber, BRAND_LOGOS.ola],
     },
     {
-      id: 'ad-rides-2',
-      label: 'Everyday City Autos — Zero Surge Fares',
-      targetCode: 'mobility',
-      image: require('../../assets/ads/ad-rides-2.jpg') as ImageSourcePropType,
+      id: 'poster-rides-travel',
+      label: 'Fly & Coach — Direct flights and AC sleepers',
+      targetCode: 'travel_flight',
+      template: 'rides_lavender',
+      tone: 'sky',
+      brandSub: 'travel',
+      headlinePrimary: 'FLY &',
+      headlineSecondary: 'COACH',
+      subtitlePrefix: 'Direct flights & AC sleepers',
+      cutouts: [CATEGORY_3D_ICONS['travel_flight']!, CATEGORY_3D_ICONS['travel_bus']!],
+      partnerLogos: [BRAND_LOGOS.indigo, BRAND_LOGOS.redbus],
     },
     {
-      id: 'ad-rides-3',
-      label: 'Weekend Intercity — AC Sleeper Instant e-Ticket',
-      targetCode: 'travel_bus',
-      image: require('../../assets/ads/ad-rides-3.jpg') as ImageSourcePropType,
+      id: 'poster-rides-one',
+      label: 'Sutra One — One membership. Unlimited convenience.',
+      targetCode: 'mobility',
+      targetRoute: '/(tabs)/profile',
+      template: 'sutra_one',
+      headlinePrimary: 'One membership.',
+      headlineSecondary: 'Unlimited convenience.',
     },
   ],
 };
@@ -240,31 +385,31 @@ export const FOOD_CRAVINGS: SwiggyPlateItem[] = [
     id: 'noodles',
     name: 'Noodles',
     query: 'Noodles',
-    image: require('../../assets/images/plate-noodles.png'),
+    image: FOOD_PLATE_ASSETS.noodles,
   },
   {
     id: 'shawarma',
     name: 'Shawarma',
     query: 'Shawarma',
-    image: require('../../assets/images/plate-shawarma.png'),
+    image: FOOD_PLATE_ASSETS.shawarma,
   },
   {
     id: 'icecream',
     name: 'Ice Cream',
     query: 'Ice Cream',
-    image: require('../../assets/images/plate-icecream.png'),
+    image: FOOD_PLATE_ASSETS.icecream,
   },
   {
     id: 'biryani',
     name: 'Biryani',
     query: 'Biryani',
-    image: require('../../assets/images/plate-biryani.png'),
+    image: FOOD_PLATE_ASSETS.biryani,
   },
   {
     id: 'dosa',
     name: 'Dosa',
     query: 'Dosa',
-    image: require('../../assets/images/plate-dosa.png'),
+    image: FOOD_PLATE_ASSETS.dosa,
   },
 ];
 

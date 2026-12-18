@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Image,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Pressable,
@@ -10,13 +9,19 @@ import {
 } from 'react-native';
 import type { SectionAdBanner } from '../lib/media';
 import { triggerImpactHaptic } from '../lib/haptics';
+import {
+  BANNER_CARD_GAP,
+  computeActiveBannerIndex,
+  computeBannerCardDimensions,
+} from '../lib/posterGeometry';
+import { useReducedMotion } from '../lib/useReducedMotion';
 import { useResponsive } from '../lib/responsive';
-
-const CARD_GAP = 10;
+import { EditorialPosterCard } from './EditorialPosterCard';
 
 /**
- * Swiggy / Noon style horizontal peek-ahead glossy ad banner carousel.
- * Pure full-bleed studio artwork banners with zero overlaid buttons.
+ * Horizontal peek-ahead editorial poster banner carousel.
+ * Renders crisp flat graphic posters + isolated real product cutouts
+ * with zero drop shadows, zero AI-slop stock images, and zero overlaid buttons.
  */
 export function HomeAdBannerCarousel({
   sectionKey,
@@ -28,38 +33,78 @@ export function HomeAdBannerCarousel({
   onPressBanner: (banner: SectionAdBanner) => void;
 }) {
   const { width: windowWidth, gutter } = useResponsive();
+  const reduceMotion = useReducedMotion();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [dwellNonce, setDwellNonce] = useState(0);
+  const activeIndexRef = useRef(0);
   const draggingRef = useRef(false);
+  const dragFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Peek-ahead width cleanly proportioned across 340dp–440dp+ mobile viewports
-  const cardWidth = Math.max(244, Math.min(334, windowWidth - gutter * 2 - 22));
-  const cardHeight = Math.round(cardWidth * (410 / 800));
-  const snapStep = cardWidth + CARD_GAP;
+  const { cardWidth, cardHeight, snapStep } = computeBannerCardDimensions(windowWidth, gutter);
+
+  function clearDragFallback() {
+    if (dragFallbackTimerRef.current !== null) {
+      clearTimeout(dragFallbackTimerRef.current);
+      dragFallbackTimerRef.current = null;
+    }
+  }
 
   useEffect(() => {
-    setActiveIndex(0);
-    scrollRef.current?.scrollTo({ x: 0, animated: false });
-  }, [sectionKey]);
+    return () => {
+      clearDragFallback();
+    };
+  }, []);
 
   useEffect(() => {
-    if (banners.length <= 1) return;
-    const timer = setInterval(() => {
-      if (draggingRef.current) return;
-      setActiveIndex((prev) => {
-        const next = (prev + 1) % banners.length;
-        scrollRef.current?.scrollTo({ x: next * snapStep, animated: true });
-        return next;
-      });
-    }, 4400);
-    return () => clearInterval(timer);
-  }, [banners.length, snapStep, sectionKey]);
-
-  function handleScrollEnd(e: NativeSyntheticEvent<NativeScrollEvent>) {
+    clearDragFallback();
     draggingRef.current = false;
-    const offsetX = e.nativeEvent.contentOffset.x;
-    const idx = Math.max(0, Math.min(banners.length - 1, Math.round(offsetX / snapStep)));
+    activeIndexRef.current = 0;
+    setActiveIndex(0);
+    setDwellNonce((n) => n + 1);
+    scrollRef.current?.scrollTo({ x: 0, animated: false });
+  }, [sectionKey, banners.length]);
+
+  useEffect(() => {
+    if (activeIndexRef.current > 0) {
+      scrollRef.current?.scrollTo({ x: activeIndexRef.current * snapStep, animated: false });
+    }
+  }, [snapStep]);
+
+  useEffect(() => {
+    if (banners.length <= 1 || reduceMotion) return;
+    const timer = setTimeout(() => {
+      if (draggingRef.current) return;
+      const next = (activeIndexRef.current + 1) % banners.length;
+      activeIndexRef.current = next;
+      setActiveIndex(next);
+      scrollRef.current?.scrollTo({ x: next * snapStep, animated: true });
+    }, 4600);
+    return () => clearTimeout(timer);
+  }, [activeIndex, dwellNonce, banners.length, snapStep, sectionKey, reduceMotion]);
+
+  if (banners.length === 0) {
+    return null;
+  }
+
+  function settleScroll(offsetX: number, contentWidth?: number, viewportWidth?: number) {
+    clearDragFallback();
+    draggingRef.current = false;
+    const idx = computeActiveBannerIndex(
+      offsetX,
+      snapStep,
+      banners.length,
+      contentWidth,
+      viewportWidth,
+    );
+    activeIndexRef.current = idx;
     setActiveIndex(idx);
+    setDwellNonce((n) => n + 1);
+  }
+
+  function handleMomentumScrollEnd(e: NativeSyntheticEvent<NativeScrollEvent>) {
+    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    settleScroll(contentOffset.x, contentSize.width, layoutMeasurement.width);
   }
 
   return (
@@ -73,13 +118,26 @@ export function HomeAdBannerCarousel({
         snapToAlignment="start"
         disableIntervalMomentum
         onScrollBeginDrag={() => {
+          clearDragFallback();
           draggingRef.current = true;
         }}
-        onMomentumScrollEnd={handleScrollEnd}
+        onMomentumScrollBegin={() => {
+          clearDragFallback();
+        }}
+        onMomentumScrollEnd={handleMomentumScrollEnd}
         onScrollEndDrag={(e) => {
-          const vx = Math.abs(e.nativeEvent.velocity?.x ?? 0);
+          const { contentOffset, contentSize, layoutMeasurement, velocity } = e.nativeEvent;
+          const offsetX = contentOffset.x;
+          const contentW = contentSize.width;
+          const viewportW = layoutMeasurement.width;
+          const vx = Math.abs(velocity?.x ?? 0);
           if (vx < 0.05) {
-            handleScrollEnd(e);
+            settleScroll(offsetX, contentW, viewportW);
+          } else {
+            clearDragFallback();
+            dragFallbackTimerRef.current = setTimeout(() => {
+              settleScroll(offsetX, contentW, viewportW);
+            }, 180);
           }
         }}
         contentContainerStyle={[styles.scrollContent, { paddingHorizontal: gutter }]}
@@ -94,22 +152,18 @@ export function HomeAdBannerCarousel({
               onPressBanner(banner);
             }}
             style={({ pressed }) => [
-              styles.card,
+              styles.cardTouch,
               { width: cardWidth, height: cardHeight },
               pressed && styles.cardPressed,
             ]}
           >
-            <Image
-              source={banner.image}
-              style={styles.bannerImg}
-              resizeMode="cover"
-            />
+            <EditorialPosterCard banner={banner} width={cardWidth} height={cardHeight} />
           </Pressable>
         ))}
       </ScrollView>
 
       {banners.length > 1 && (
-        <View style={styles.dotsRow}>
+        <View style={styles.dotsRow} accessible={false}>
           {banners.map((b, idx) => (
             <View
               key={b.id}
@@ -127,22 +181,15 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   scrollContent: {
-    gap: CARD_GAP,
+    gap: BANNER_CARD_GAP,
   },
-  card: {
+  cardTouch: {
     borderRadius: 18,
     overflow: 'hidden',
-    backgroundColor: '#F1F5F9',
-    borderWidth: 1,
-    borderColor: 'rgba(15, 23, 42, 0.06)',
   },
   cardPressed: {
     opacity: 0.94,
     transform: [{ scale: 0.985 }],
-  },
-  bannerImg: {
-    width: '100%',
-    height: '100%',
   },
   dotsRow: {
     flexDirection: 'row',

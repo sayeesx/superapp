@@ -12,6 +12,9 @@ import {
   Manrope_700Bold,
   Manrope_800ExtraBold,
 } from '@expo-google-fonts/manrope';
+import { Rubik_700Bold } from '@expo-google-fonts/rubik/700Bold';
+import { Rubik_800ExtraBold } from '@expo-google-fonts/rubik/800ExtraBold';
+import { Rubik_900Black } from '@expo-google-fonts/rubik/900Black';
 import { MAX_FONT_MULTIPLIER } from '../src/lib/responsive';
 
 // Ensure Manrope defaults + clamp Android/iOS system font scaling so screens never appear zoomed/oversized
@@ -43,6 +46,9 @@ export default function RootLayout() {
     Manrope_600SemiBold,
     Manrope_700Bold,
     Manrope_800ExtraBold,
+    Rubik_700Bold,
+    Rubik_800ExtraBold,
+    Rubik_900Black,
   });
 
   if (!fontsLoaded) {
