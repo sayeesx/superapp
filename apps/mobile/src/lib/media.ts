@@ -96,6 +96,28 @@ export const AI_MUSE_AVATAR = require('../../assets/images/ai-muse-wave.png') as
 export const AI_MUSE_BODY = require('../../assets/images/ai-muse-body.png') as ImageSourcePropType;
 export const AI_MUSE_HAND = require('../../assets/images/ai-muse-hand.png') as ImageSourcePropType;
 
+/**
+ * Isolated transparent studio grocery assets for InstamartScreen (zero box backgrounds).
+ */
+export const INSTAMART_ASSETS = {
+  heroBag: require('../../assets/instamart/hero-bag.png') as ImageSourcePropType,
+  catVeg: require('../../assets/instamart/cat-veg.png') as ImageSourcePropType,
+  catFish: require('../../assets/instamart/cat-fish.png') as ImageSourcePropType,
+  catMeat: require('../../assets/instamart/cat-meat.png') as ImageSourcePropType,
+  catSale: require('../../assets/instamart/cat-sale.png') as ImageSourcePropType,
+  catDairy: require('../../assets/instamart/cat-dairy.png') as ImageSourcePropType,
+  catFruits: require('../../assets/instamart/cat-fruits.png') as ImageSourcePropType,
+  prodAvocado: require('../../assets/instamart/prod-avocado.png') as ImageSourcePropType,
+  prodMango: require('../../assets/instamart/prod-mango.png') as ImageSourcePropType,
+  prodMilk: require('../../assets/instamart/prod-milk.png') as ImageSourcePropType,
+  prodCheese: require('../../assets/instamart/prod-cheese.png') as ImageSourcePropType,
+  prodLettuce: require('../../assets/instamart/prod-lettuce.png') as ImageSourcePropType,
+  prodEggs: require('../../assets/instamart/prod-eggs.png') as ImageSourcePropType,
+  prodHoney: require('../../assets/instamart/prod-honey.png') as ImageSourcePropType,
+  prodChips: require('../../assets/instamart/prod-chips.png') as ImageSourcePropType,
+  prodPumpkin: require('../../assets/instamart/prod-pumpkin.png') as ImageSourcePropType,
+} as const;
+
 export interface SectionAdBanner {
   id: string;
   label: string;

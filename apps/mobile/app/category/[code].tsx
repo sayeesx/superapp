@@ -32,6 +32,7 @@ import { BookingSuccessModal, type TicketPassPayload } from '../../src/component
 import { MoviesScreen } from '../../src/screens/MoviesScreen';
 import { FlightsScreen } from '../../src/screens/FlightsScreen';
 import { RidesScreen } from '../../src/screens/RidesScreen';
+import { InstamartScreen } from '../../src/screens/InstamartScreen';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../../src/lib/haptics';
 import { useResponsive } from '../../src/lib/responsive';
 
@@ -150,6 +151,7 @@ export default function CategoryScreen() {
   }
   if (categoryCode === 'travel_flight') return <FlightsScreen />;
   if (categoryCode === 'mobility') return <RidesScreen />;
+  if (categoryCode === 'shopping') return <InstamartScreen />;
 
   return <StandardCategoryScreen categoryCode={categoryCode} />;
 }
